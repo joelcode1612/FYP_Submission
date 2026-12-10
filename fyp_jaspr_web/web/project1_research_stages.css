@@ -1,0 +1,2287 @@
+/* Stage 3–5 presentation layer for the SiteWise assessment workspace.
+ *
+ * Scoped to `.p1-research-stage` so it cannot leak into the global theme or
+ * any other page. Translated from the standalone Stage 3/4 visual references;
+ * the reference `:root` tokens, body font and app shell are deliberately NOT
+ * copied — this file only styles the stage content column.
+ *
+ * No state, API or workflow behaviour lives here.
+ */
+
+.p1-research-stage {
+  --p1-ink: var(--asw-ink,#182235);
+  --p1-muted: var(--asw-muted,#475569);
+  --p1-line: var(--asw-border,#e1e8f1);
+  --p1-soft: #f7f9fd;
+  --p1-accent: var(--asw-action,#1744bf);
+  --p1-accent-soft: var(--asw-action-soft,#edf3ff);
+  --p1-green: var(--asw-success,#0f766e);
+  --p1-green-soft: var(--asw-success-soft,#d1fae5);
+  --p1-amber: var(--asw-warning,#854d0e);
+  --p1-amber-soft: var(--asw-warning-soft,#fef3c7);
+  --p1-red: var(--asw-danger,#b91c1c);
+  --p1-red-soft: var(--asw-danger-soft,#fee2e2);
+  /* Matches the Assessment progress card width: both are siblings in the same
+     stack, so the stage content must not be capped narrower than it. */
+  max-width: none;
+  margin: 0;
+  color: var(--p1-ink);
+}
+
+.p1-research-stage *,
+.p1-research-stage *::before,
+.p1-research-stage *::after {
+  box-sizing: border-box;
+}
+
+/* ---------- heading ---------- */
+.p1-head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 12px;
+}
+
+.p1-head__glyph {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  background: var(--p1-accent-soft);
+  color: var(--p1-accent);
+  border-radius: 9px;
+  flex-shrink: 0;
+  font-size: 16px;
+}
+
+.p1-head__title {
+  margin: 0;
+  font-size: 1.25rem;
+  letter-spacing: -0.3px;
+  line-height: 1.25;
+}
+
+.p1-head__desc {
+  margin: 3px 0 0;
+  color: var(--p1-muted);
+  font-size: 0.85rem;
+  max-width: 76ch;
+}
+
+/* ---------- layout ---------- */
+.p1-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 272px;
+  gap: 14px;
+  align-items: start;
+}
+/* Stage 4 side cards moved into the page rail, so its own wrapper is one
+   column. Without this the 272px track stays reserved and empty. */
+.p1-cols--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+
+.p1-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.p1-col--side {
+  position: sticky;
+  top: 12px;
+}
+
+/* ---------- cards ---------- */
+.p1-card {
+  background: #fff;
+  border: 1px solid var(--p1-line);
+  border-radius: 10px;
+  padding: 14px;
+  box-shadow: none;
+  min-width: 0;
+}
+
+.p1-card__title {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.p1-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.p1-card__head .p1-card__title {
+  margin: 0;
+}
+
+.p1-muted {
+  color: var(--p1-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  margin: 8px 0 0;
+}
+
+.p1-kicker {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--p1-muted);
+  font-weight: 800;
+  margin: 0 0 4px;
+}
+
+/* ---------- chips ---------- */
+.p1-chips {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.p1-chip {
+  border-radius: 99px;
+  background: var(--p1-accent-soft);
+  padding: 3px 10px;
+  color: var(--asw-action,#1744bf);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.p1-chip--amber {
+  background: var(--p1-amber-soft);
+  color: var(--p1-amber);
+}
+
+.p1-chip--green {
+  background: var(--p1-green-soft);
+  color: var(--asw-success,#0f766e);
+}
+
+.p1-chip--gray {
+  background: var(--asw-soft,#f7f9fd);
+  color: var(--asw-muted,#475569);
+}
+
+.p1-chip--red {
+  background: var(--p1-red-soft);
+  color: var(--p1-red);
+}
+
+/* ---------- objective ---------- */
+.p1-objective {
+  border: 1px solid var(--asw-action-border,#bfdbfe);
+  border-radius: 10px;
+  padding: 14px;
+  background: var(--asw-soft,#f7f9fd);
+}
+
+.p1-objective__text {
+  font-size: 1.02rem;
+  font-weight: 650;
+  line-height: 1.55;
+  margin: 13px 0;
+  background: var(--asw-action-soft,#edf3ff);
+  padding: 14px;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+
+.p1-objective__meta {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* ---------- controls ---------- */
+.p1-toolbar {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 13px;
+}
+
+.p1-btn {
+  border: 1px solid var(--asw-border-strong,#cbd5e1);
+  padding: 9px 15px;
+  border-radius: 9px;
+  font-weight: 700;
+  font-size: 0.84rem;
+  color: var(--asw-muted,#475569);
+  background: #fff;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.p1-btn:hover:not(:disabled) {
+  border-color: var(--asw-border-strong,#cbd5e1);
+}
+
+.p1-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.p1-btn--primary {
+  background: var(--p1-accent);
+  color: #fff;
+  border-color: var(--p1-accent);
+}
+
+.p1-btn--approve {
+  background: var(--asw-success-soft,#d1fae5);
+  color: var(--asw-success,#0f766e);
+  border-color: var(--asw-success,#0f766e);
+}
+
+.p1-btn--danger {
+  background: #fff;
+  color: var(--p1-red);
+  border-color: var(--asw-danger,#b91c1c);
+}
+
+.p1-btn--small {
+  padding: 6px 11px;
+  font-size: 0.76rem;
+}
+
+.p1-field,
+.p1-research-stage textarea,
+.p1-research-stage select {
+  width: 100%;
+  background: #fff;
+  border: 1px solid var(--asw-border-strong,#cbd5e1);
+  border-radius: 8px;
+  padding: 9px 10px;
+  color: var(--asw-muted,#475569);
+  font-size: 0.86rem;
+}
+
+.p1-research-stage textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.p1-fieldlabel {
+  display: block;
+  font-weight: 700;
+  font-size: 0.8rem;
+  margin: 9px 0 6px;
+  color: var(--p1-ink);
+}
+
+/* ---------- notices ---------- */
+.p1-notice {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.p1-notice--soft {
+  background: var(--asw-action-soft,#edf3ff);
+  border: 1px solid var(--asw-action-border,#bfdbfe);
+}
+
+.p1-notice--warn {
+  background: var(--p1-amber-soft);
+  color: var(--asw-warning,#854d0e);
+}
+
+.p1-notice--ok {
+  background: var(--p1-green-soft);
+  color: var(--asw-success,#0f766e);
+}
+
+.p1-notice__title {
+  display: block;
+  font-weight: 750;
+  margin-bottom: 4px;
+}
+
+/* ---------- sidebar rows ---------- */
+.p1-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--p1-line);
+  font-size: 0.82rem;
+}
+
+.p1-row:last-child {
+  border-bottom: 0;
+}
+
+.p1-row b {
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.p1-divider {
+  border-top: 1px solid var(--p1-line);
+  margin: 13px 0;
+}
+
+/* ---------- footer ---------- */
+.p1-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 19px;
+  background: #fff;
+  border: 1px solid var(--p1-line);
+  padding: 15px 18px;
+  border-radius: 12px;
+}
+
+.p1-foot__hint {
+  color: var(--p1-muted);
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+/* ---------- stage 4 banner ---------- */
+.p1-banner {
+  background: var(--asw-soft,#f7f9fd);
+  border: 1px solid var(--asw-action-border,#bfdbfe);
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+}
+
+.p1-banner strong {
+  display: block;
+  font-size: 0.88rem;
+  margin-bottom: 5px;
+}
+
+.p1-banner p {
+  margin: 0;
+  color: var(--p1-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+/* ---------- stage 4 filter bar ---------- */
+.p1-filterbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.p1-filterbar__left {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.p1-filterbar__count {
+  color: var(--p1-muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.p1-filterbar__right {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.p1-filterbar__label {
+  color: var(--p1-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.p1-select {
+  width: auto;
+  min-width: 170px;
+  background: #fff;
+  border: 1px solid var(--asw-border-strong,#cbd5e1);
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--asw-muted,#475569);
+}
+
+/* ---------- stage 4 group head ---------- */
+.p1-group__mark {
+  color: var(--p1-accent);
+  font-weight: 800;
+  margin-right: 6px;
+}
+
+.p1-group__count {
+  white-space: nowrap;
+  justify-self: end;
+  font-weight: 600;
+  font-size: 0.8rem;
+  color: var(--asw-action,#1744bf);
+}
+
+/* ---------- stage 4 card actions ---------- */
+.p1-research-stage textarea.p1-note {
+  min-height: 0;
+  height: 40px;
+  padding: 9px 12px;
+  margin-top: 10px;
+  resize: vertical;
+}
+
+.p1-qactions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.p1-qhead__status {
+  margin-left: auto;
+}
+
+/* ---------- stage 4 filters ---------- */
+.p1-filters {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 0 0 4px;
+}
+
+.p1-filter {
+  border: 1px solid var(--asw-border,#e1e8f1);
+  background: #fff;
+  border-radius: 99px;
+  padding: 7px 14px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--asw-muted,#475569);
+  cursor: pointer;
+}
+
+.p1-filter--on {
+  background: var(--p1-accent);
+  border-color: var(--p1-accent);
+  color: #fff;
+}
+
+/* ---------- stage 4 question cards ---------- */
+/* One approved objective and the questions generated from it are one bounded
+   unit: the wrapper owns the border, the radius and the shadow, and the band
+   inside it owns the objective's identity. Everything the objective owns sits
+   in the body beneath that band, so a question can never be read as belonging
+   to a different aim. */
+.p1-group {
+  margin-top: 18px;
+  border: 1px solid var(--asw-action-soft,#edf3ff);
+  border-radius: 14px;
+  background: var(--asw-soft,#f7f9fd);
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(52, 50, 140, 0.05);
+}
+
+.p1-group__head {
+  background: var(--asw-action-soft,#edf3ff);
+  border-bottom: 1px solid var(--asw-action-border,#bfdbfe);
+  padding: 13px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  color: var(--asw-action,#1744bf);
+}
+
+/* The body is inset to the wrapper's edges, so the band reads as a header of
+   the card rather than as a separate box floating above the questions. */
+.p1-group__body {
+  padding: 0 16px 14px;
+}
+
+.p1-group__body > :last-child {
+  margin-bottom: 0;
+}
+
+.p1-group__head span {
+  font-weight: 500;
+  font-size: 0.8rem;
+  color: var(--asw-action,#1744bf);
+}
+
+.p1-group__text {
+  overflow-wrap: anywhere;
+  font-size: 0.86rem;
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+/* ---------- stage 4 source list / source line (matches stage-4 reference) ---------- */
+.p1-objitem {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--asw-border,#e1e8f1);
+  border-radius: 9px;
+  background: var(--asw-soft,#f7f9fd);
+  margin: 8px 0;
+}
+
+.p1-objitem__text {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  font-weight: 650;
+  color: var(--asw-muted,#475569);
+  overflow-wrap: anywhere;
+}
+
+.p1-source {
+  margin-top: 11px;
+  font-size: 0.74rem;
+  font-style: italic;
+}
+
+.p1-qcard {
+  background: #fff;
+  padding: 18px;
+  border: 1px solid var(--p1-line);
+  border-radius: 12px;
+  margin: 10px 0;
+  box-shadow: 0 2px 7px rgba(32, 57, 88, 0.04);
+}
+
+.p1-qchipsrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.p1-qrun {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--asw-faint,#5b6b85);
+  white-space: nowrap;
+}
+
+.p1-qhead {
+  display: flex;
+  gap: 13px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+
+.p1-qid {
+  background: var(--asw-action-soft,#edf3ff);
+  color: var(--asw-action,#1744bf);
+  font-weight: 850;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.p1-qtitle {
+  flex: 1 1 260px;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.p1-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 13px 0 14px;
+}
+
+.p1-answer {
+  border: 1px solid var(--asw-border,#e1e8f1);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--asw-soft,#f7f9fd);
+  font-size: 0.8rem;
+  color: var(--asw-muted,#475569);
+}
+
+.p1-answer::before {
+  content: "◯";
+  margin-right: 7px;
+  color: var(--asw-faint,#5b6b85);
+}
+
+.p1-qbottom {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  justify-content: space-between;
+  border-top: 1px solid var(--p1-line);
+  padding-top: 13px;
+  flex-wrap: wrap;
+}
+
+.p1-expected {
+  max-width: 335px;
+  flex: 1 1 220px;
+}
+
+/* ---------- ai status ---------- */
+
+
+
+/* ---------- responsive ---------- */
+@media (max-width: 1100px) {
+  .p1-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .p1-col--side {
+    position: static;
+  }
+
+  .p1-head__title {
+    font-size: 1.3rem;
+  }
+}
+
+@media (max-width: 700px) {
+  .p1-card {
+    padding: 14px;
+  }
+
+  .p1-qcard {
+    padding: 14px;
+  }
+
+  .p1-qtitle {
+    font-size: 0.9rem;
+  }
+
+  .p1-answers {
+    gap: 6px;
+  }
+
+  .p1-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .p1-foot .p1-btn {
+    width: 100%;
+  }
+}
+
+/* ---------- stage 4: one page, read top to bottom -------------------------
+   Two different kinds of question: a fixed set every assessment receives, and
+   a generated set whose count follows the approved objectives. They were once
+   two tabs, one visible at a time, which hid half the questionnaire behind a
+   control that read as a mode. Both are stacked now — a reader comparing the
+   governed core with what was generated should not have to hold one in
+   memory. The columns keep their own headers because they are still two
+   different kinds of question. */
+.p1-s4stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.p1-s4col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.p1-s4head {
+  background: #fff;
+  border: 1px solid var(--p1-line);
+  border-radius: 13px;
+  padding: 13px 16px 12px;
+}
+
+.p1-s4head__top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.p1-s4head__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--asw-soft,#f7f9fd);
+  color: var(--asw-muted,#475569);
+}
+
+.p1-s4head--gen .p1-s4head__icon {
+  background: var(--asw-action-soft,#edf3ff);
+  color: var(--asw-action,#1744bf);
+}
+
+.p1-s4head__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -.1px;
+  line-height: 1.3;
+}
+
+/* A server-reported count. Tabular figures so two columns' counts line up. */
+.p1-s4head__n {
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--asw-soft,#f7f9fd);
+  color: var(--p1-muted);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.p1-s4head__sub {
+  margin: 7px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--p1-muted);
+}
+
+/* The Basic card is welded to its header: the list is the header's content, so
+   the two share one border with no gap between them. The Extra column holds
+   separate cards, so its header stands alone. */
+/* The section owns its heading now, so the card is a whole card: there is no
+   welded header to share a border with, and no square top corners to explain. */
+.p1-s4col--fixed {
+  gap: 12px;
+}
+
+.p1-s4card {
+  padding: 16px 18px 14px;
+  border-radius: 13px;
+}
+
+.p1-s4meta {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--p1-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.p1-s4foot {
+  margin: 10px 0 0;
+  padding-top: 9px;
+  border-top: 1px solid var(--asw-soft,#f7f9fd);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--asw-faint,#5b6b85);
+}
+/* ---------- the fixed core, as cards -------------------------------------- */
+/* The section's own reading instruction. It sits where the reference puts its
+   info bar, but it says the opposite of the reference's sentence: nothing here
+   can be answered. */
+.p1-howto {
+  display: flex;
+  gap: 9px;
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--asw-action-border,#bfdbfe);
+  border-radius: 9px;
+  background: var(--asw-soft,#f7f9fd);
+}
+
+.p1-howto__badge {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--asw-action,#1744bf);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 15px;
+  text-align: center;
+}
+
+.p1-howto__body {
+  min-width: 0;
+}
+
+.p1-howto__title {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--asw-action-deep,#173b9d);
+}
+
+.p1-howto__text {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--asw-muted,#475569);
+}
+
+.p1-corelist {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.p1-corecard {
+  padding: 11px 13px 12px;
+  border: 1px solid var(--p1-line, var(--asw-soft,#f7f9fd));
+  border-radius: 11px;
+  background: #fff;
+}
+
+.p1-corecard__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.p1-corecard__id {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--asw-soft,#f7f9fd);
+  color: var(--asw-muted,#475569);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The format qualifies the option set, so it stays on the head line and never
+   wraps under the id. */
+.p1-corecard__format {
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--asw-muted,#475569);
+}
+
+button.p1-corecard__more {
+  flex: none;
+  margin-left: auto;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--asw-action,#1744bf);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.p1-corecard__more:hover {
+  text-decoration: underline;
+}
+
+.p1-corecard__stem {
+  margin: 0 0 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--p1-ink, var(--asw-ink,#182235));
+  overflow-wrap: anywhere;
+}
+
+/* Three columns, as the reference has them: nine options read as three short
+   columns instead of one long run. `minmax(0, 1fr)` lets a long label wrap
+   inside its own column instead of widening it. */
+.p1-corecard__opts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.p1-corecard__opt {
+  position: relative;
+  padding-left: 13px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--asw-muted,#475569);
+  overflow-wrap: anywhere;
+}
+
+/* A list marker, not a control. A checkbox glyph here would promise a click
+   that CP-S4-02 does not allow. */
+.p1-corecard__opt::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: .45em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--asw-border-strong,#cbd5e1);
+}
+
+.p1-corecard__noopts {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--asw-faint,#5b6b85);
+}
+
+.p1-corecard__detail {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--asw-soft,#f7f9fd);
+}
+
+
+/* ---------- one fixed core question --------------------------------------- */
+.p1-corerow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-top: 1px solid var(--asw-soft,#f7f9fd);
+}
+
+.p1-corerow:first-of-type {
+  border-top: 0;
+}
+
+/* `display: contents` lets the id, the wording and the format share the row's
+   own grid, so every line below can be indented to the wording column instead
+   of restarting at the card's left edge. */
+.p1-corerow__top {
+  display: contents;
+}
+
+.p1-corerow__codes,
+.p1-corerow__meta,
+.p1-corerow__need {
+  grid-column: 2;
+}
+
+.p1-corerow .p1-qid {
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--asw-soft,#f7f9fd);
+  color: var(--asw-muted,#475569);
+}
+
+.p1-corerow__q {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--p1-ink, var(--asw-ink,#182235));
+  overflow-wrap: anywhere;
+}
+
+/* Each row is its own grid, so an `auto` format column would be a different
+   width per row and leave the wording ragged. Pin it. */
+.p1-corerow__f {
+  min-width: 104px;
+  text-align: right;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: var(--asw-faint,#5b6b85);
+  white-space: nowrap;
+}
+
+.p1-corerow__codes,
+.p1-corerow__meta {
+  margin-top: 3px;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--p1-muted);
+  overflow-wrap: anywhere;
+}
+
+.p1-corerow__codes {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+}
+
+/* An unresolved placeholder is a defect the owner can fix, so it is the one
+   part of the row that is not muted. */
+.p1-corerow__need {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 5px;
+  padding: 6px 9px;
+  border: 1px solid var(--asw-warning,#854d0e);
+  border-radius: 8px;
+  background: var(--asw-warning-soft,#fef3c7);
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--asw-warning,#854d0e);
+}
+
+/* ---------- section headings ---------------------------------------------- */
+/* Two levels, as the reference has them: a small blue eyebrow that says which
+   section this is and whether it is required, then the section's own name. */
+.p1-s4sechead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.p1-s4sechead__text {
+  min-width: 0;
+}
+
+.p1-s4eyebrow {
+  margin: 0 0 3px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--asw-action,#1744bf);
+}
+
+.p1-s4title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -.2px;
+  color: var(--p1-ink, var(--asw-ink,#182235));
+}
+
+.p1-s4sub {
+  margin: 5px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--p1-muted);
+}
+
+.p1-s4note {
+  margin: 5px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--asw-faint,#5b6b85);
+}
+
+.p1-s4count {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--asw-action-soft,#edf3ff);
+  color: var(--asw-action,#1744bf);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* The "N more questions" strip. The count is in it, so hiding rows never
+   silently shortens the instrument the owner is being asked to accept. */
+.p1-s4more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--asw-soft,#f7f9fd);
+  border-radius: 10px;
+  background: var(--asw-soft,#f7f9fd);
+}
+
+.p1-s4more__t {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--p1-muted);
+}
+
+/* ---------- Section A catalogue table ------------------------------------- */
+.p1-tablewrap {
+  margin-top: 4px;
+  overflow-x: auto;
+}
+
+.p1-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.p1-th {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--p1-line);
+  text-align: left;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--asw-faint,#5b6b85);
+  white-space: nowrap;
+}
+
+.p1-th--id {
+  width: 58px;
+}
+
+.p1-td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--asw-soft,#f7f9fd);
+  vertical-align: top;
+  color: var(--p1-ink, var(--asw-ink,#182235));
+}
+
+.p1-td--id {
+  width: 58px;
+}
+
+.p1-td--q {
+  line-height: 1.45;
+}
+
+.p1-td--opts {
+  width: 46%;
+}
+
+.p1-td--more {
+  padding-top: 3px;
+  background: var(--asw-soft,#f7f9fd);
+}
+
+.p1-tr--more .p1-td {
+  border-bottom: 1px solid var(--asw-soft,#f7f9fd);
+}
+
+.p1-tr--q .p1-qid {
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--asw-soft,#f7f9fd);
+  color: var(--asw-muted,#475569);
+  white-space: nowrap;
+}
+
+/* Response options, as plain text. Deliberately not radio buttons or
+   checkboxes: a control here would tell the entrepreneur they can answer a
+   governed question, which CP-S4-02 forbids. The column header says
+   "(view only)" so the absence of controls is stated, not merely implied. */
+.p1-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  margin-bottom: 5px;
+}
+
+.p1-opt {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--asw-muted,#475569);
+}
+
+/* A separator, because a flex gap alone reads as one run-on sentence:
+   "Live Work Study" is three options, not three words. */
+.p1-opt + .p1-opt::before {
+  content: '·';
+  margin-right: 7px;
+  color: var(--asw-border-strong,#cbd5e1);
+}
+
+.p1-opt--none {
+  display: inline-block;
+  margin-bottom: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: var(--asw-faint,#5b6b85);
+}
+
+/* A placeholder the owner can fill is a defect, not a detail: it stays on the
+   visible row rather than waiting behind the disclosure. */
+.p1-qrow__flag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid var(--asw-warning,#854d0e);
+  border-radius: 999px;
+  background: var(--asw-warning-soft,#fef3c7);
+  color: var(--asw-warning,#854d0e);
+  font-size: 9.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+button.p1-qrow__more {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--asw-action,#1744bf);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.p1-qrow__more:hover {
+  text-decoration: underline;
+}
+
+/* The generated-from-objectives banner sits inside a column, so it is compact
+   and not full-bleed. */
+.p1-banner--inline {
+  margin-bottom: 0;
+  padding: 11px 14px;
+  border-radius: 11px;
+}
+
+.p1-banner--inline strong {
+  font-size: 0.82rem;
+  margin-bottom: 3px;
+}
+
+.p1-banner--inline p {
+  font-size: 0.78rem;
+}
+
+@media (max-width: 1100px) {
+  .p1-s4stack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Stacked, the two headers no longer head parallel columns, so the weld is
+     undone and each box keeps its own border and radius. */
+  .p1-s4col--fixed {
+    gap: 12px;
+  }
+
+  .p1-s4col--fixed .p1-s4head {
+    border-bottom: 1px solid var(--p1-line);
+    border-radius: 13px;
+  }
+
+  .p1-s4card {
+    border-radius: 13px;
+    border-top: 1px solid var(--p1-line);
+  }
+}
+
+@media (max-width: 560px) {
+  .p1-corerow {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .p1-corerow__f {
+    grid-column: 2;
+    min-width: 0;
+    text-align: left;
+  }
+}
+
+/* The Extra column's questions are read by the embedded review surface, not by
+   this panel, so its header states "varies" rather than a number the panel
+   never fetched. Section B keeps the numeric count for the table it does read. */
+.p1-s4head__n--varies {
+  text-transform: lowercase;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+/* ===========================================================================
+   Stage 4 · one-line readiness and the stacked question sets
+   ---------------------------------------------------------------------------
+   The page holds two different sets of questions and shows both, one above the
+   other, with no view switcher and no filter row: the fixed core is one
+   instrument in one order, and narrowing a read-only list invited the reader to
+   treat it as something they could configure.
+   =========================================================================== */
+
+/* ---- the main column ---------------------------------------------------- */
+
+.p1-col--main {
+  gap: 14px;
+}
+
+/* ---- readiness, as one line ---------------------------------------------- */
+
+.p1-s4status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  padding: 8px 13px;
+  border: 1px solid var(--asw-warning,#854d0e);
+  background: var(--asw-warning-soft,#fef3c7);
+  border-radius: 11px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--asw-warning,#854d0e);
+}
+
+.p1-s4status__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--asw-warning,#854d0e);
+}
+
+.p1-s4status__t {
+  font-weight: 800;
+  letter-spacing: -.05px;
+}
+
+.p1-s4status__d {
+  color: var(--asw-warning,#854d0e);
+}
+
+.p1-s4status .p1-chip {
+  margin: 0;
+}
+
+/* ---- both sets, stacked -------------------------------------------------- */
+
+/* Nothing is hidden here. The two sets used to be mutually exclusive views;
+   they are now two blocks of one page, so there is no rule that can hide a
+   question the reader has not chosen to hide. */
+.p1-s4stack > .p1-s4col + .p1-s4col {
+  margin-top: 0;
+}
+
+/* ---------------------------------------------------------------------------
+   Two-column stage layout (owner decision 2026-11-26)
+
+   Stage 3 and Stage 4 share this shape: assessment content keeps the main
+   column and stays usable while a model call is in flight; the execution rail
+   sits beside it instead of pushing the content down the page.
+
+   The rail collapses under the main column on narrow viewports rather than
+   becoming a horizontal strip, so the vertical connector still reads as a
+   sequence.
+   --------------------------------------------------------------------------- */
+.p1-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+
+.p1-stage__main {
+  min-width: 0;
+}
+
+/* Stage 3 hands its execution cards to the proposal panel, which owns the
+   page's only rail. The page is then a single column and must not keep the
+   grid's 320px rail track open beside it. */
+.p1-stage--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.p1-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: sticky;
+  top: 16px;
+  min-width: 0;
+}
+
+.p1-rail__context {
+  background: var(--asw-soft,#f7f9fd);
+  border: 1px solid var(--asw-border-strong,#cbd5e1);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+/* ---------- Stage 4 rail: summary and readiness ---------- */
+.p1-railsum,
+.p1-railready {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 13px;
+  min-width: 0;
+}
+
+.p1-railsum__label {
+  margin: 0 0 2px;
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--asw-faint,#5b6b85);
+}
+
+.p1-railsum__title {
+  margin: 0 0 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.p1-railready .p1-railsum__title {
+  margin-bottom: 10px;
+}
+
+.p1-row__value--muted {
+  font-weight: 400;
+  color: var(--asw-faint,#5b6b85);
+}
+
+.p1-checkrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 3px 0;
+  font-size: 0.76rem;
+  color: #475569;
+}
+
+.p1-checkrow__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  flex: none;
+  margin-top: 4px;
+}
+
+.p1-checkrow__dot--done {
+  background: var(--action);
+}
+
+.p1-railready__action {
+  margin-top: 10px;
+}
+
+.p1-btn--block {
+  width: 100%;
+  justify-content: center;
+}
+
+.p1-railready__blocked {
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--asw-faint,#5b6b85);
+  background: var(--asw-soft,#f7f9fd);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+/* ---------- one action for many objectives ---------- */
+.p1-batchbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: var(--asw-soft,#f7f9fd);
+  border: 1px solid var(--asw-border-strong,#cbd5e1);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.p1-batchbar__text {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.p1-batchbar__text strong {
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+
+.p1-batchbar__text p {
+  margin: 4px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.p1-batchresult {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.p1-batchresult__row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 0.78rem;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--asw-soft,#f7f9fd);
+  border-left: 3px solid #cbd5e1;
+}
+
+.p1-batchresult__row--ok {
+  border-left-color: var(--asw-action,#1744bf);
+}
+
+.p1-batchresult__row--refused {
+  border-left-color: var(--asw-warning,#854d0e);
+}
+
+.p1-batchresult__id {
+  font-weight: 600;
+  color: var(--ink);
+  flex: none;
+}
+
+.p1-group__pick {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 2px;
+  flex: none;
+}
+
+
+
+.p1-rail__context p {
+  margin: 0 0 6px;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: #475569;
+}
+
+.p1-rail__context p:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 1080px) {
+  .p1-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .p1-rail {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .p1-rail > .aip {
+    flex: 1 1 280px;
+  }
+  .p1-rail__context {
+    flex: 1 1 100%;
+  }
+}
+
+/* ===========================================================================
+   Stage 4 · objective cards and rail notes
+   ---------------------------------------------------------------------------
+   Each approved additional objective is one card, and the badge is a display
+   ordinal (A01, A02 …) — positional, so the objective's own id is printed
+   underneath it rather than being replaced by it.
+   =========================================================================== */
+
+.p1-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.p1-group__head > button {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.p1-group__badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--asw-action-soft,#edf3ff);
+  color: var(--asw-action,#1744bf);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .03em;
+}
+
+.p1-group__titleline {
+  margin: 10px 0 2px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--p1-ink, var(--asw-ink,#182235));
+}
+
+.p1-group__sub {
+  margin: 0 0 4px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--asw-muted,#475569);
+}
+
+.p1-group__src {
+  margin: 4px 0 8px;
+  font-size: 10.5px;
+  color: var(--asw-faint,#5b6b85);
+}
+
+@media (max-width: 900px) {
+  .p1-group__head > button {
+    margin-left: 0;
+  }
+}
+
+/* A caveat under a rail card. Smaller and greyer than the checks above it,
+   because it qualifies them rather than being one of them. */
+.p1-railsum__note {
+  margin: 8px 0 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--asw-faint,#5b6b85);
+}
+
+/* ---------- Section B: generated questions, grouped by objective ----------
+   One objective, one card. The generated questions sit inside the card of the
+   objective they were generated for, so a question can never be read as
+   belonging to a different aim, and the objective's wording appears once. */
+
+.p1-s4bcard {
+  padding: 16px 18px 18px;
+}
+
+/* The filter is the only control left at the top of Section B. Its head is the
+   section heading above it, so the bar carries no title of its own. */
+.p1-filterbar--flat {
+  align-items: flex-start;
+  gap: 18px;
+  padding-bottom: 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--p1-line);
+}
+
+.p1-filterbar--flat .p1-filterbar__left {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.p1-filterbar--flat .p1-muted {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+/* Illustration-only question card. It lives inside the owning objective box
+   and copies the real card language — chips, question, intended option,
+   option rows and Approve/Reject — but is dashed, labelled and non-actionable. */
+.p1-qcard--sample {
+  border-style: dashed;
+  border-color: var(--asw-action-border,#bfdbfe);
+  background: var(--asw-soft,#f7f9fd);
+}
+
+.p1-qcard--sample .p1-qtitle {
+  color: var(--asw-action,#1744bf);
+}
+
+.p1-sample-note {
+  margin: 0 0 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--asw-action-soft,#edf3ff);
+  color: var(--asw-muted,#475569);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.p1-intent-label {
+  margin: 12px 0 6px;
+  color: var(--asw-muted,#475569);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.p1-qcard--sample .p1-optrow {
+  opacity: 0.85;
+}
+
+.p1-qcard--sample .is-illustration {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* A generated question is denser than the fixed-core rows but keeps the same
+   card language, so the two sets read as one questionnaire rather than two. */
+.p1-qcard--qg {
+  margin: 12px 0;
+  padding: 15px 16px;
+}
+
+/* The intended-response control. Two columns on desktop keeps a four-option
+   question readable without turning the card into a tall form; narrow screens
+   collapse to one column. Clicking the option is what records the intention. */
+.p1-opts--pick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 12px 0 0;
+}
+
+@media (max-width: 700px) {
+  .p1-opts--pick {
+    grid-template-columns: 1fr;
+  }
+}
+
+.p1-optrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border: 1px solid var(--asw-border,#e1e8f1);
+  border-radius: 9px;
+  background: var(--asw-soft,#f7f9fd);
+  font-size: 0.82rem;
+  color: var(--asw-muted,#475569);
+  cursor: pointer;
+}
+
+.p1-optrow:hover {
+  border-color: var(--asw-border-strong,#cbd5e1);
+  background: var(--asw-soft,#f7f9fd);
+}
+
+/* The chosen option is marked by the control itself as well as the fill, so the
+   record is not communicated by colour alone. */
+.p1-optrow.is-picked {
+  border-color: var(--asw-action,#1744bf);
+  background: var(--asw-action-soft,#edf3ff);
+  font-weight: 650;
+}
+
+.p1-optrow input {
+  margin: 0;
+  accent-color: var(--action);
+}
+
+.p1-optrow__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.p1-opts__note {
+  margin: 9px 0 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--asw-faint,#5b6b85);
+}
+
+/* An objective with no question yet. Not an error state: it is the normal
+   state before generation, and it names the server's own blocking requirement
+   instead of leaving a blank. */
+.p1-empty {
+  margin: 12px 0 2px;
+  padding: 13px 14px;
+  border: 1px dashed var(--asw-border-strong,#cbd5e1);
+  border-radius: 10px;
+  background: var(--asw-soft,#f7f9fd);
+}
+
+.p1-empty__title {
+  margin: 0 0 5px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--asw-muted,#475569);
+}
+
+.p1-empty .p1-muted {
+  margin: 0 0 4px;
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+/* The server's requirement list, check by check, in the order it evaluates
+   them. Folded by default because it is diagnostic detail, and owned by State
+   so a status poll cannot close a list the reader just opened. */
+.p1-reqlist {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--p1-line);
+}
+
+.p1-req {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.p1-req__state {
+  flex: 0 0 auto;
+  min-width: 62px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--asw-muted,#475569);
+}
+
+.p1-req__state--pass { color: var(--asw-success,#0f766e); }
+.p1-req__state--fail { color: #b91c1c; }
+.p1-req__state--unverified { color: var(--asw-warning,#854d0e); }
+
+.p1-req__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--asw-muted,#475569);
+}
+
+.p1-req__code {
+  flex: 0 0 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  color: var(--asw-faint,#5b6b85);
+}
+
+
+/* Stage 3 findings: the review's own record, one block per finding.
+   Every value shown is the server's; these rules only lay it out. */
+.p1-finding {
+  background: var(--asw-soft,#f7f9fd);
+  border: 1px solid var(--p1-line);
+  border-radius: 11px;
+  padding: 13px 15px;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.p1-finding__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.p1-finding__field .p1-fieldlabel {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--p1-muted);
+}
+
+.p1-finding__value {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--p1-ink);
+  overflow-wrap: anywhere;
+}
+
+/* A refusal belongs to the attempt that produced it. It is shown as a notice
+   that can be dismissed, not as a permanent line under a card that already
+   states the outcome correctly. */
+.p1-notice--dismissable {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.p1-notice__text {
+  margin: 0;
+  flex: 1 1 auto;
+}
+
+.p1-notice__dismiss {
+  flex: 0 0 auto;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.76rem;
+  line-height: 1;
+  padding: 5px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+.p1-notice__dismiss:hover {
+  opacity: 1;
+}
+
+/* ---- Stage 3 research objective card ------------------------------------ */
+
+/* One card per research objective, rendered by ResearchObjectiveCard. The
+   eleven labelled fields are separated by a hairline rather than nested in
+   boxes, so the card reads as one record and not as eleven panels. */
+
+.s3-objective .p1-card__head {
+  align-items: flex-start;
+}
+
+.s3-objective .p1-objective__text {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.s3-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 10px;
+  border-top: 1px solid var(--asw-soft,#f7f9fd);
+}
+
+.s3-field__label {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--asw-muted,#475569);
+}
+
+.s3-field p {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--asw-muted,#475569);
+}
+
+/* A cited declaration: the item key stays visible because it is the stable
+   identifier the owner's answer is stored under, and the value is the part
+   that matters. */
+.s3-declaration {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--asw-soft,#f7f9fd);
+}
+
+.s3-declaration__key {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--asw-muted,#475569);
+  white-space: nowrap;
+}
+
+.s3-declaration__value {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--asw-muted,#475569);
+  overflow-wrap: anywhere;
+}
+
+.s3-intention {
+  padding: 12px 14px;
+  border: 1px solid var(--asw-border,#e1e8f1);
+  border-left: 3px solid var(--asw-success,#0f766e);
+  border-radius: 8px;
+  background: var(--asw-soft,#f7f9fd);
+}
+
+/* Sub-heading separating the declarations this objective cites from the
+   assessment-level background. The distinction is the point of the block,
+   so it is stated rather than left to reading order. */
+.s3-intention__group {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--asw-muted,#475569);
+}
+
+/* The owner's recorded expectation is deliberately boxed and labelled. It is
+   their belief, not a customer answer, and the caption inside the card says so.
+   The treatment must not look like a measurement result. */
+.s3-expectation {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 7px;
+  background: var(--asw-warning-soft,#fef3c7);
+  border: 1px solid var(--asw-warning,#854d0e);
+}
+
+.s3-expectation__label {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--asw-warning,#854d0e);
+}
+
+.s3-expectation p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--asw-warning,#854d0e);
+}
+
+/* ---- rejected objectives ------------------------------------------------- */
+
+.s3-objective--rejected {
+  opacity: .82;
+}
+
+.s3-rejected {
+  border: 1px solid var(--asw-soft,#f7f9fd);
+  border-radius: 10px;
+  background: var(--asw-soft,#f7f9fd);
+}
+
+.s3-rejected > summary {
+  cursor: pointer;
+  padding: 12px 14px;
+  font-weight: 700;
+  color: var(--asw-muted,#475569);
+  list-style: none;
+}
+
+.s3-rejected > summary::-webkit-details-marker {
+  display: none;
+}
+
+.s3-rejected > summary::before {
+  content: '\25B8';
+  display: inline-block;
+  margin-right: 8px;
+  transition: transform .15s ease;
+}
+
+.s3-rejected[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.s3-rejected > p {
+  margin: 0 14px 10px;
+}
+
+.s3-rejected .s3-objective {
+  margin: 0 12px 12px;
+}
+
+
+/* ---- One generation control (QuestionGenerationControl) -------------------
+   The panel used to render two generate buttons under one objective heading.
+   This wrapper is the single control: button, standing note, and the elapsed
+   bar, stacked in that order with a consistent gap. */
+.p1-genctl {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+
+.p1-genctl .p1-muted {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+/* The bar was previously referenced by the markup with no rule behind it, so a
+   90-second wait showed nothing moving. It is a transport budget, not model
+   progress: the width is elapsed time against the enforced timeout. */
+.p1-progress {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+
+.p1-progress__bar {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--p1-accent);
+  transition: width 240ms linear;
+}
+
+.p1-progress__bar--over {
+  background: var(--asw-warning,#854d0e);
+}
+
+
+/* ---- Initial Research Questions scope ------------------------------------
+   A display of the Stage 3 decision, not a picker: the owner already approved
+   these objectives and must not be asked to choose them again. */
+.p1-scope {
+  margin-bottom: 14px;
+}
+
+.p1-scope__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 10px 0 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.p1-scope__row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 2px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.p1-scope__main {
+  min-width: 0;
+}
+
+.p1-scope__id {
+  margin: 0 0 2px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--p1-accent);
+}
+
+.p1-scope__text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.p1-scope__state {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  white-space: nowrap;
+  background: rgba(148, 163, 184, 0.18);
+  color: #475569;
+}
+
+.p1-scope__state--done {
+  background: var(--p1-accent-soft);
+  color: var(--p1-accent);
+}
+
+.p1-scope__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.p1-scope__actions .p1-muted {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+/* Stage 4, section three: the review summary.
+   A definition list, because the five counts are label/value pairs and a
+   table would imply columns that do not exist. */
+.p1-s4summary {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--p1-border, var(--asw-border,#e1e8f1));
+  border-radius: 12px;
+  background: var(--p1-surface, #fff);
+}
+
+.p1-s4summary__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.p1-s4summary__busy {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--p1-accent, var(--asw-action,#1744bf));
+}
+
+.p1-s4summary__counts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  margin: 12px 0 0;
+}
+
+.p1-s4summary__counts dt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--p1-text, var(--asw-ink,#182235));
+  border-top: 1px solid var(--p1-border-soft, var(--asw-soft,#f7f9fd));
+}
+
+.p1-s4summary__counts dt:first-of-type {
+  border-top: 0;
+}
+
+.p1-s4summary__note {
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--p1-text-muted, #5b6b85);
+}
+
+.p1-s4summary__counts dd {
+  margin: 0;
+  padding: 7px 0;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--p1-text, var(--asw-ink,#182235));
+  border-top: 1px solid var(--p1-border-soft, var(--asw-soft,#f7f9fd));
+}
+
+.p1-s4summary__counts dd:first-of-type {
+  border-top: 0;
+}

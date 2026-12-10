@@ -1,0 +1,77 @@
+﻿/* SiteWise Explore — Improved Layout */
+
+.swcx-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.swcx-filters {
+  padding: 16px;
+  border-radius: var(--radius-lg, 12px);
+}
+
+.swcx-filters .filters {
+  padding-top: 14px;
+}
+
+.swcx-toolbar {
+  padding: 14px 16px;
+  gap: 12px;
+  border-radius: var(--radius, 10px);
+}
+
+.swcx-toolbar-copy {
+  gap: 8px;
+}
+
+.swcx-tools {
+  gap: 8px;
+}
+
+.swcx-layout {
+  gap: 16px;
+}
+
+.swcx-panel-head {
+  padding: 14px 16px;
+  gap: 12px;
+}
+
+.swcx-list-scroll {
+  padding: 14px;
+}
+
+.swcx-property-grid.pgrid {
+  gap: 12px;
+}
+
+.swcx-insights-layout {
+  padding: 16px;
+  gap: 16px;
+}
+
+@media (max-width: 768px) {
+  .swcx-page {
+    gap: 18px;
+  }
+
+  .swcx-filters,
+  .swcx-toolbar {
+    padding: 16px;
+  }
+
+  .swcx-layout {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .swcx-map-column {
+    position: static;
+  }
+
+  .swcx-list-scroll {
+    padding: 12px;
+  }
+}

@@ -1,0 +1,341 @@
+# Node.js / React / Vue
+node_modules/
+dist/
+build/
+
+# Python
+venv/
+.venv/
+*.egg-info/
+__pycache__/
+*.pyc
+
+# Large media / OS specific
+.DS_Store
+*.mp4
+*.zip
+
+# Windows reserved device names
+# A shell redirect like `cmd > nul` can create a literal 0-byte file named
+# `nul`. Windows resolves the path to the NUL device instead, so `git add`
+# fails with `open(".../nul"): No such file or directory` and aborts the
+# entire staging operation. These names are illegal on Windows regardless.
+nul
+con
+prn
+aux
+com1
+com2
+com3
+com4
+com5
+com6
+com7
+com8
+com9
+lpt1
+lpt2
+lpt3
+lpt4
+lpt5
+lpt6
+lpt7
+lpt8
+lpt9
+
+# Test artifacts and scratch output
+.pytest_cache/
+pytest-of-*/
+pytest_cache/
+report.xml
+backend/tmp*/
+coverage.xml
+.coverage
+htmlcov/
+
+# Logs
+*.log
+
+# Perch generated index (large, rebuilt locally)
+.perch/index.json
+
+# FVM Version Cache
+.fvm/
+
+# Dart / Flutter generated artifacts — MUST NOT be committed.
+# These are (re)written by `pub get`, `flutter test`, `flutter build` and the
+# native-asset hook runner on every invocation, so tracking them produces a
+# permanently-dirty working tree. Matches at any depth.
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Force ignore all dart_tool and build folders anywhere in the workspace
+**/.dart_tool/
+**/build/
+
+# Local runtime config (never commit generated keys)
+backend/.env.local
+*.carto-prepatch.bak
+
+# ---------------------------------------------------------------------------
+# Sensitive local artifacts — MUST NOT be committed.
+#
+# `backend/backups/` is written by scripts/ and holds, among other things:
+#   * raw cloud-model completions (`result.json`, `bdj_output.json`, `probe.json`)
+#   * full logical database dumps (`*.dump`, one `pg_restore` from plaintext)
+#   * a copy of a local `.env` containing live connection strings
+# None of it belongs in version control. Note that three files under this path
+# were committed before this rule existed; ignoring does not untrack them, and
+# removing them from history is a separate, owner-authorised decision.
+# ---------------------------------------------------------------------------
+backend/backups/
+
+# Environment backups anywhere (`.env.local.XXXXXXXX.bak`). Scoped to `.env`
+# so the `.py.bak` / `.dart.bak` source snapshots this project keeps remain
+# trackable.
+.env*.bak
+**/.env*.bak
+
+# CP-04A: the suffix list above was too narrow. `backend/.env.env.bak.execprincipal`
+# was created during CP-04A and matched none of it, so `git add -A` would have
+# staged SECRET_KEY, SUPABASE_SECRET_KEY and four database URLs. Ignore the whole
+# `.env*` family instead of enumerating suffixes, and re-permit only the examples.
+**/.env
+**/.env.*
+!**/.env.example
+
+# CP-03F browser/backend journey harness output: contains declared M2 answer
+# text. Untracked and previously unignored, so `git add -A` would have staged it.
+backend/var/cp03f_*/
+
+# Runtime E2E / browser scratch output (regenerated; holds Chrome profiles,
+# test keys and app.env copies). Zero tracked files in these paths.
+backend/var/e2e/
+var/backup_build/
+
+# More runtime output: hash-named verification PDFs, test JUNIT/evidence
+# dumps and a throwaway ES256 test key. Tracked files remain tracked.
+backend/var/verification-documents/
+backend/var/evidence/
+backend/var/test-auth/
+
+# Owner decision 2026-11-23: hand-off docs, evidence bundles and test modules
+# in these folders stay local. Files already tracked remain tracked.
+deliverables/
+artifacts/
+backend/tests/
+
+# Local credentials, signing material and runtime snapshots
+*.env
+*.env.*
+!*.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+*.tfstate*
+credentials.json
+credentials.local.json
+service-account*.json
+local.properties
+key.properties
+.netrc
+.npmrc.local
+.pypirc
+/backend/var/key-custody/
+/var/checkpoints/
+/out/
+/fyp_mobile_app/assets/config/dev.json
+/fyp_mobile_app/assets/config/sitewise_dev.json
+# Repair backups written by tool/ensure_sitewise_dev_config.js when the local
+# config is unparseable. Per-machine by definition, never committed.
+/fyp_mobile_app/assets/config/sitewise_dev.json.invalid-*.bak
+/fyp_jaspr_web/web/auth-config.json
+/fyp_jaspr_web/web/map-config.js
+
+/backend/var/db_sync_audit_ref/
+
+# Local migration backups
+/backend/var/static_pu_migration/
+
+/backend/var/static_pu_migration/
+
+# Local SiteWise patch backups
+.sitewise_patch_backups/
+
+# ---------------------------------------------------------------------------
+# Handoff cleanup 2026-11-30 (restored; previously lost twice).
+#
+# This block has been destroyed by a concurrent session more than once:
+#   1. merge 09fdf1ac ("Resolve stash-pop conflicts and commit pending work")
+#      replaced .gitignore with an older 168-line revision
+#   2. `git reset --hard HEAD` at 03:10:04 reverted it again
+#   3. a stash-pop left conflict markers in this file (removed 2026-12-05)
+# Commit this file as soon as it is correct, or it will keep disappearing.
+#
+# Every rule is root-anchored (`/`) on purpose. An unanchored `tool/` or
+# `var/` would also swallow backend/tools, fyp_jaspr_web/tool,
+# fyp_mobile_app/tool and backend/var/tmp - and backend/var/tmp holds the
+# sanctioned pytest entry point run_with_pg18_env.py.
+#
+# Nothing below is deleted from disk. These paths simply stop being offered
+# for commit, so they stay local only.
+# ---------------------------------------------------------------------------
+
+# Chrome CDP profile plus ad-hoc probe/measure scripts. 675 files / 200 MB.
+/backend/var/perf/
+
+# Throwaway `pip --target` install used to probe an isolated environment.
+# 215 files / 13 MB.
+/backend/var/_chk/
+
+# Built copy of fyp_jaspr_web/build/jaspr/ produced by run-sitewise.ps1 and
+# rebuilt on every deploy. 166 files / 8.4 MB.
+/frontend_demo/
+
+# Agent working notes: MEMORY.md, DETAIL-*.md and the daily logs.
+/.workbuddy-ai/memory/
+/.workbuddy-ai/tmp/
+
+# Personal architecture diagrams, their generated renders and the generator
+# scripts. Owner's own understanding, not a handoff deliverable. 13 files.
+/docs/visuals/
+
+# UI capture screenshots, run readbacks and repository tree dumps. Local
+# reading evidence, regenerable by re-running the capture.
+/docs/screenshots/
+/docs/cp00_integration/cp07_e2e2a_bcb_isolated.json/
+/docs/cp00_integration/snapshots/
+/docs/architecture/activity_history/snapshots/
+
+# Analysis scratch output and pytest JUnit / evidence dumps.
+/analysis_output/
+/var/evidence/
+
+# Pre-edit snapshots and pre-declaration reload backups.
+/backups/
+
+# Tripwire. The browser probe scripts were archived to
+# ../FYP_archive_20261126/tool/ and removed from the repo; this stops an old
+# branch or PR from reintroducing them. Root-anchored so backend/tools,
+# fyp_jaspr_web/tool and fyp_mobile_app/tool stay visible.
+/tool/
+
+# Proposed AR-CP07.4 exception: only these source regression tests.
+!/backend/tests/
+/backend/tests/*
+!/backend/tests/test_restored_additional_objectives.py
+!/backend/tests/project1/
+/backend/tests/project1/*
+!/backend/tests/project1/test_transition_execution.py
+!/backend/tests/project1/test_bcb_qg_consumption.py
+!/backend/tests/project1/test_ic01_pool_subset.py
+!/backend/tests/project1/test_egd_ready_set.py
+# Questionnaire delivery accounting and integration regressions.
+!/backend/tests/test_qg_budget_reservations.py
+!/backend/tests/test_compact_qg_citations.py
+!/backend/tests/test_qg_generation_status_unknown.py
+!/backend/tests/test_adaptive_journey_plan.py
+!/backend/tests/test_cp_qg_recovery_generation.py
+!/backend/tests/test_qg_recovery.py
+!/backend/tests/test_security_audit_gotrue.py
+!/backend/tests/test_expanded64_recovery.py
+!/backend/tests/project1/test_adaptive_customer_service_paths.py
+
+# ---------------------------------------------------------------------------
+# Residue rules, 2026-12-03.
+#
+# The handoff block above is committed and holding (HEAD 5cee5c07), so this
+# section only covers leftovers that keep reappearing after a concurrent
+# session's stash-pop or merge.
+# ---------------------------------------------------------------------------
+
+# Left behind by a failed stash-pop / merge / rebase. Never source, always
+# safe to discard: `objective_resolution.mine` and `question_coverage.mine`
+# appeared in backend/var/tmp/_precheck after the 2026-11-30 reset.
+*.mine
+*.orig
+*.rej
+
+# Runtime lock held by a running process, not a dependency lockfile.
+# Deliberately NOT `*.lock`: pubspec.lock is tracked at the repo root and
+# under fyp_mobile_app/third_party/dchs_motion_sensors, and must stay tracked.
+*.json.lock
+
+# Draft privacy-policy records written at runtime by
+# backend/src/sitewise/services/cq_production_authority.py:15,90 as
+# `var/privacy_drafts/{campaign_id}.json`. One UUID-named file per draft,
+# approval_state PENDING_INSTITUTIONAL_APPROVAL. Generated, never authored,
+# and no doc references them; the approved record lives in the database.
+/backend/var/privacy_drafts/
+
+# ---------------------------------------------------------------------------
+# Run output under backend/var, 2026-12-03 (owner decision: hide all six).
+#
+# These are generated readbacks, run state and scratch scripts. Ignoring a
+# folder does NOT untrack what is already committed inside it: every tracked
+# file stays tracked and still appears when modified. Only the *untracked*
+# run output disappears from `git status`.
+#
+# Tracked files that remain tracked inside these dirs:
+#   legacy_qg_individual 102, tmp 188, llm_campaign 61,
+#   phase3_phase4_integration_20261202 28, stage4_ar_20261202 1
+#
+# If a session needs to commit new evidence here, use `git add -f <path>`.
+# ---------------------------------------------------------------------------
+
+# Legacy QG per-run output: one UUID directory per run. 296 untracked.
+/backend/var/legacy_qg_individual/
+
+# Scratch probes and ad-hoc scripts. 94 untracked. The sanctioned pytest
+# entry point run_with_pg18_env.py is re-permitted explicitly so it can never
+# be hidden by accident. Note this uses `tmp/*` rather than `tmp/` precisely
+# so the negation below can take effect - git cannot re-include a file whose
+# parent directory is itself excluded.
+/backend/var/tmp/*
+!/backend/var/tmp/run_with_pg18_env.py
+
+# Adaptive-routing run evidence, one directory per run date. 60 + 4 untracked.
+/backend/var/stage5_ar_20261203/
+/backend/var/stage4_ar_20261202/
+
+# LLM campaign state, budget locks and provider evidence. 18 untracked.
+/backend/var/llm_campaign/
+
+# Stage 3/4 integration checkpoints. 11 untracked.
+/backend/var/phase3_phase4_integration_20261202/
+
+backend/var/
+
+# Retain the focused functional synthetic connector regression.
+!/backend/tests/test_synthetic_execution_connector.py
+!/backend/tests/test_dynamic_progress_composition.py
+!/backend/tests/project1/test_explanation_context.py
+!/backend/tests/test_objective_evidence_guard.py
+
+# ---------------------------------------------------------------------------
+# Clean submission exclusions. These are independent of the archive manifest.
+# ---------------------------------------------------------------------------
+/.venv/
+/verify_venv/
+**/.dart_tool/
+**/__pycache__/
+**/build/
+*.log
+*.env
+*.env.*
+!*.env.example
+/backend/.env.backup-*
+/fyp_jaspr_web/web/auth-config.json
+/fyp_jaspr_web/web/map-config.js
+/fyp_mobile_app/assets/config/dev.json
+/fyp_mobile_app/assets/config/sitewise_dev.json
+/fyp_mobile_app/assets/config/sitewise_dev.json.invalid-*.bak
+
+# IDE-specific settings (assignment submission)
+.idea/

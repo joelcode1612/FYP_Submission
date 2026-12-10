@@ -1,0 +1,80 @@
+[project]
+name = "sitewise"
+version = "0.1.0"
+description = "SiteWise backend API"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.11",
+    "pydantic[email]>=2.11",
+    "pydantic-settings>=2.6",
+    "sqlmodel>=0.0.22",
+    # SQLAlchemy 2.1 changed the default `postgresql://` DBAPI to psycopg3.
+    # SiteWise explicitly validates `postgresql+psycopg2` target URLs, so the
+    # clean install must stay on the 2.0 driver contract.
+    "sqlalchemy>=2.0,<2.1",
+    "alembic>=1.14",
+    "psycopg2-binary>=2.9",
+    "python-dotenv>=1.0",
+    "pyjwt[crypto]>=2.9",
+    # Explicit: bdj_raw_responses decryption depends on it. It currently
+    # arrives transitively via pyjwt[crypto], and a transitive dependency that
+    # disappears on a version bump would break historical rows.
+    "cryptography>=42",
+    "supabase>=2.34",
+    # Direct imports, not just transitive conveniences: capture_storage.py
+    # imports storage3's client types, and the API layer imports starlette
+    # responses/exceptions directly. Declaring them keeps a clean install
+    # deterministic when a framework bump changes its transitive set.
+    "storage3>=2.0",
+    "starlette>=0.46",
+    "httpx>=0.27",
+    "numpy>=1.26",
+    # category_clsm.py imports pandas dynamically; pyproj is used by the
+    # feature-refresh and age-band raster services.
+    "pandas>=2.2",
+    "pyproj>=3.6",
+    # Panorama stitching worker (cv2.Stitcher, the ported Dart pipeline).
+    # headless: no GUI deps on the server; the worker only imread/imwrite.
+    "opencv-python-headless>=4.10",
+    "python-multipart>=0.0.20",
+    # PU research model inference (both artifacts load under these; verified
+    # with Python 3.13 / numpy 2.5): joblib was previously dev-only, the
+    # selected model artifact requires scikit-learn 1.8.x, SHAP explanations
+    # use 0.50.x permutation SHAP on the existing ShapExplainer.
+    "joblib>=1.3",
+    "scikit-learn>=1.8,<1.9",
+    "shap>=0.50,<0.51",
+    # Bounded open-data ingestion + feature refresh (GeoParquet column/row
+    # pruning, geometry validation, scheduled execution). pyosmium is NOT
+    # declared: no Python 3.13 Windows wheel exists, so the OSM collector uses
+    # Overpass/GeoJSON (and optionally OSMnx) instead of PBF parsing.
+    "pyarrow>=18",
+    "duckdb>=1.1",
+    "shapely>=2",
+    # Raster reads for the add-property age-band extraction (WorldPop age-sex
+    # GeoTIFFs). Same optional-rasterio convention the population GeoTIFF
+    # fallback uses; without it the age category reports honestly unavailable.
+    "rasterio>=1.3",
+    "geopandas>=1.0",
+    "osmnx>=2.0",
+    "apscheduler>=3.10,<4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "httpx>=0.27", "ruff>=0.7", "joblib>=1.3",
+       # Diagnostic tool only: project1_tokenharbor_sdk_smoke_test.py uses the
+       # OpenAI SDK to check TokenHarbor reachability by hand. The application
+       # no longer imports it -- the runtime adapter is plain httpx with
+       # Accept-Encoding: identity -- so it stays out of the runtime deps.
+       "openai>=1.40"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = ["slow: real SHAP / model inference that takes about a minute"]

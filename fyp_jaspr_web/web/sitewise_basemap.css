@@ -1,0 +1,68 @@
+.sitewise-basemap-appearance {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 8px 4px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #243047;
+  box-shadow: 0 1px 4px #0f172a26;
+}
+
+.sitewise-basemap-appearance select {
+  min-height: 48px;
+  width: auto;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: 600 14px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.sitewise-basemap-icon {
+  width: 12px;
+  height: 8px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  box-shadow: 1px 2px 0 -1px #fff, 2px 3px 0 -1px currentColor;
+  transform: rotate(-18deg);
+}
+
+.leaflet-tile-pane .leaflet-gl-layer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+}
+
+.sitewise-basemap-notice:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: min(18rem, 70vw);
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #243047;
+  font: 600 13px/1.4 system-ui, sans-serif;
+}
+
+.leaflet-bottom .sitewise-basemap-notice {
+  margin-bottom: 30px;
+}
+
+.sitewise-basemap-notice button {
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  background: #fff;
+  color: #1d4ed8;
+  font: 600 14px system-ui, sans-serif;
+  cursor: pointer;
+}

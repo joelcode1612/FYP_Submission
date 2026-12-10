@@ -1,0 +1,1448 @@
+/* ============================================================================
+   Stage 3 — research objectives
+   ----------------------------------------------------------------------------
+   The review surface for the six fixed objectives and the additional ones the
+   governed BDJ pass proposed.
+
+   Layout is a two-column shell: a reading column and a sticky rail that carries
+   the scope summary. The rail is what makes the page answer "how much is left"
+   without scrolling, so it must stay in view — `position: sticky` here, and it
+   collapses to a normal block the moment the grid drops to one column.
+
+   Everything below is built from the brand tokens in styles.css rather than
+   literal colours, so a palette change moves this page with the rest of the
+   product. Only two values are local: the tile wash and the slot-bar track,
+   which are tints of `--neutral-wash` with no token of their own.
+   ========================================================================== */
+
+/* Evidence-led catalogue review (INT-CP01). Existing .s3o legacy styling is
+   retained below; these selectors affect only the revised Stage 3 surface. */
+.s3e { --action: var(--asw-action,#1744bf); --ink: var(--asw-ink,#182235); --border: var(--asw-border,#e1e8f1); color: var(--ink); }
+.s3e-layout { display:grid; grid-template-columns:minmax(0,2fr) minmax(280px,1fr); gap:24px; align-items:start; }
+.s3e-main { display:grid; gap:16px; min-width:0; }
+.s3e .s3e-card { background:var(--asw-surface,#fff); border:1px solid var(--border); border-radius:14px; padding:22px; min-width:0; }
+.s3e .s3e-card h3 { color:var(--ink); font-size:20px; line-height:1.4; font-weight:650; margin:12px 0; letter-spacing:normal; }
+.s3e .s3e-card p { font-size:14px; line-height:1.75; margin:12px 0; overflow-wrap:anywhere; }
+.s3e .s3e-card strong { font-weight:650; }
+.s3e .s3e-muted { color:var(--asw-muted,#475569); }
+.s3e .s3e-eyebrow { color:var(--action); font-size:11px; font-weight:750; text-transform:uppercase; letter-spacing:.08em; margin-top:0; }
+.s3e-fixed { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:18px; }
+.s3e-fixed-item { padding:16px; border:1px solid var(--border); border-radius:9px; background:var(--asw-soft,#f7f9fd); }
+.s3e-fixed-item h4 { font-size:15px; margin:8px 0; }
+.s3e .s3e-fixed-item p { margin:8px 0; font-size:13px; }
+.s3e-code, .s3e-included { color:var(--action); font-size:12px; font-weight:700; }
+.s3e-badge { display:inline-block; color:#8a360d; background:#ffeadf; border-radius:20px; padding:3px 9px; font-size:11px; font-weight:650; }
+.s3e-badge--backlog { color:#475569; background:#eef1f6; }
+.s3e-audit { border-top:1px solid var(--border); padding-top:18px; margin-top:18px; }
+.s3e-audit summary { cursor:pointer; font-size:14px; font-weight:650; padding:6px 0; }
+.s3e-audit table { width:100%; table-layout:fixed; border-collapse:collapse; margin-top:14px; font-size:13px; }
+.s3e-audit th,.s3e-audit td { padding:10px 0; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+.s3e-audit th:first-child,.s3e-audit td:first-child { width:36%; padding-right:18px; }
+.s3e .s3e-provenance { font-size:11px; color:var(--asw-muted,#475569); }
+.s3e-selection,.s3e-filter { display:flex; align-items:start; gap:10px; font-size:13px; line-height:1.6; margin-top:18px; }
+.s3e-selection { border-top:1px solid var(--border); padding-top:14px; color:var(--asw-muted,#475569); }
+.s3e input[type=checkbox] { flex:none; width:18px; height:18px; accent-color:var(--action); margin:2px 0 0; }
+.s3e input[type=search] { width:100%; min-width:0; border:1px solid #aab8cf; border-radius:9px; padding:11px 12px; font:inherit; background:#fff; color:var(--ink); margin-top:6px; }
+.s3e .s3e-notice { border-left:3px solid var(--action); padding:12px; border-radius:9px; background:var(--asw-action-soft,#edf3ff); font-size:13px; }
+.s3e-rail { position:sticky; top:90px; }
+.s3e-rail h4 { border-top:1px solid var(--border); padding-top:18px; margin:18px 0 8px; font-size:14px; }
+.s3e-stat { display:flex; align-items:baseline; justify-content:space-between; gap:14px; padding:10px 0; font-size:13px; }
+.s3e-stat strong { color:var(--action); font-size:21px; }
+.s3e-rail details { margin:16px 0; font-size:13px; }
+.s3e-rail summary { cursor:pointer; }
+.s3e-rail ul { padding-left:20px; }
+.s3e-rail li { margin:8px 0; overflow-wrap:anywhere; }
+.s3e-saved-objective { border-top:1px solid var(--border); padding-top:16px; margin-top:16px; }
+.s3e .s3e-warning { color:#854d0e; background:#fff8ed; padding:10px; border-radius:9px; font-size:12px; }
+.s3e .btn { border-radius:9px; }
+.s3e :is(input,button,summary,a):focus-visible { outline:3px solid var(--action); outline-offset:3px; }
+@media(max-width:900px) { .s3e-layout { grid-template-columns:minmax(0,1fr); gap:16px; } .s3e-rail { position:static; } }
+@media(max-width:520px) { .s3e .s3e-card { padding:16px; } .s3e-fixed { grid-template-columns:minmax(0,1fr); } .s3e-audit th:first-child,.s3e-audit td:first-child { width:40%; padding-right:10px; } }
+
+.s3o {
+  --s3o-tile: var(--asw-soft,#f7f9fd);
+  --s3o-tile-line: var(--asw-border,#e1e8f1);
+  --s3o-track: var(--asw-border,#e1e8f1);
+  --s3o-radius: 14px;
+
+  display: block;
+  min-width: 0;
+}
+
+/* ---------- header ---------- */
+.s3o-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+}
+
+.s3o-head__text {
+  min-width: 0;
+}
+
+.s3o-title {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.s3o-sub {
+  margin: 4px 0 0;
+  max-width: 72ch;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.s3o-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------- shell ---------- */
+.s3o-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 272px;
+  gap: 14px;
+  align-items: start;
+}
+
+.s3o-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.s3o-rail {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* ---------- section cards ---------- */
+.s3o-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  box-shadow: none;
+  min-width: 0;
+}
+
+.s3o-section--history {
+  background: var(--alt-surface);
+}
+
+.s3o-section__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.s3o-section__text {
+  min-width: 0;
+}
+
+.s3o-kicker {
+  margin: 0 0 3px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--overline-text);
+}
+
+.s3o-section__title {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.s3o-section__help {
+  margin: 5px 0 0;
+  max-width: 68ch;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* ---------- fixed objective grid ---------- */
+.s3o-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.s3o-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 11px;
+  background: var(--s3o-tile);
+  border: 1px solid var(--s3o-tile-line);
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.s3o-tile__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.s3o-tile__id {
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  color: var(--overline-text);
+}
+
+.s3o-tile__info {
+  display: inline-flex;
+  align-items: center;
+  color: var(--overline);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.s3o-tile__label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.s3o-tile__meta {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.s3o-tile__desc {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* ---------- footnotes ---------- */
+.s3o-foot {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.s3o-foot .ms {
+  color: var(--success);
+  font-size: 15px;
+}
+
+/* ---------- proposal cards ---------- */
+.s3o-prop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.s3o-section--history .s3o-prop {
+  background: #fff;
+}
+
+.s3o-prop + .s3o-prop {
+  margin-top: 10px;
+}
+
+.s3o-prop__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.s3o-prop__id {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--overline-text);
+}
+
+.s3o-prop__title {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.s3o-prop__body {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* A scope problem is not background detail: it says the objective may no longer
+   be standing on the source it names. It is set apart from the reason line above
+   it by a left rule rather than by colour alone, so it survives a greyscale
+   reading and does not depend on the status palette. */
+.s3o-prop__scope {
+  border-left: 2px solid var(--border-strong, var(--border));
+  padding-left: 8px;
+  color: var(--ink);
+}
+
+/* Previous-confirmation disclosure. Deliberately quieter than a live card: it is
+   something to read, not something to act on. */
+.s3o-prior {
+  border-top: 1px dashed var(--border);
+  padding-top: 8px;
+  margin-top: 8px;
+}
+
+.s3o-prior:first-of-type {
+  border-top: none;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.s3o-prior__title {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.s3o-prior__body {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* A disclosure, so the provenance and admission detail is available without
+   being in the reader's way on every card. */
+.s3o-details {
+  border-top: 1px dashed var(--border);
+  padding-top: 8px;
+  margin-top: 2px;
+}
+
+.s3o-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--action);
+  list-style: none;
+}
+
+.s3o-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.s3o-details > summary::before {
+  content: "chevron_right";
+  font-family: "Material Symbols Outlined", sans-serif;
+  font-size: 16px;
+  line-height: 1;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.s3o-details[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.s3o-details > summary:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.s3o-details__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+}
+
+.s3o-prop__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 2px;
+}
+
+.s3o-prop__actions .btn {
+  min-width: 0;
+  /* The card footer is a secondary surface: the page's default 12px/19px pill
+     is a page-level CTA and reads oversized here, so the footer uses the
+     source's `.btn.sm` scale instead of a new size of its own. */
+  padding: 9px 15px;
+  font-size: 12px;
+}
+
+/* ---------- rail ---------- */
+.s3o-rail__label {
+  margin: 0 0 6px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--overline-text);
+}
+
+.s3o-rail__card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 13px 14px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  min-width: 0;
+}
+
+.s3o-rail__title {
+  margin: 0 0 2px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.s3o-rail__hint {
+  margin: 0 0 8px;
+  font-size: 0.7rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.s3o-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 0.77rem;
+  line-height: 1.4;
+}
+
+.s3o-row__label {
+  color: var(--muted);
+  min-width: 0;
+}
+
+.s3o-row__value {
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.s3o-row--muted .s3o-row__value {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* proposal-slot meter */
+.s3o-meter {
+  margin: 10px 0 0;
+}
+
+.s3o-meter__track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--s3o-track);
+  overflow: hidden;
+}
+
+.s3o-meter__fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--action);
+  transition: width 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.s3o-meter__legend {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 5px;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.s3o-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+}
+
+.s3o-total__label {
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.s3o-total__value {
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--action);
+  font-variant-numeric: tabular-nums;
+}
+
+/* collapsible business-context card */
+.s3o-context {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+.s3o-context > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink);
+  list-style: none;
+}
+
+.s3o-context > summary::-webkit-details-marker {
+  display: none;
+}
+
+.s3o-context > summary .ms {
+  font-size: 18px;
+  color: var(--muted);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.s3o-context[open] > summary .ms {
+  transform: rotate(90deg);
+}
+
+.s3o-context > summary:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+
+.s3o-context__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 14px 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+/* status checklist */
+.s3o-check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.s3o-check + .s3o-check {
+  border-top: 1px solid var(--border);
+}
+
+.s3o-check__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.s3o-check__name .ms {
+  font-size: 15px;
+  flex: none;
+}
+
+.s3o-check__value {
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.s3o-check--ok .s3o-check__name .ms,
+.s3o-check--ok .s3o-check__value {
+  color: var(--success-text);
+}
+
+.s3o-check--wait .s3o-check__name .ms,
+.s3o-check--wait .s3o-check__value {
+  color: var(--warning);
+}
+
+.s3o-check--none .s3o-check__value {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.s3o-note {
+  margin: 9px 0 0;
+  font-size: 0.68rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ---------- inline states ---------- */
+.s3o-empty {
+  padding: 14px;
+  border: 1px dashed var(--border-strong, var(--border));
+  border-radius: 12px;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--muted);
+  background: var(--neutral-wash);
+}
+
+.s3o-inline-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.s3o-inline-note .ms {
+  font-size: 15px;
+  color: var(--warning);
+}
+
+/* ---------- stage state ----------
+   One banner, at the top of the reading column, that says where the business
+   review stands. It replaced three partial statements — the generation reason,
+   the proposal count and a transient notice — that each described a different
+   part of the same state and could be read as disagreeing.
+
+   Flex with `wrap` so the badge, the sentence and the retry control reflow
+   independently: the retry button must not be pushed off the row by a long
+   refusal sentence on a narrow viewport. */
+.s3o-stage-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--asw-border, #e1e8f1);
+  border-radius: var(--s3o-radius, 14px);
+  background: var(--asw-soft, #f7f9fd);
+}
+
+.s3o-stage-state__text {
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--asw-muted, #5b6675);
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 1180px) {
+  .s3o-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .s3o-rail {
+    position: static;
+  }
+}
+
+@media (max-width: 900px) {
+  .s3o-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .s3o-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .s3o-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .s3o-section {
+    padding: 13px;
+  }
+
+  .s3o-prop__actions {
+    justify-content: stretch;
+  }
+
+  .s3o-prop__actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* Motion is decorative here — a disclosure chevron and a meter fill. Remove it
+   for readers who asked the platform for less. */
+@media (prefers-reduced-motion: reduce) {
+  .s3o-details > summary::before,
+  .s3o-context > summary .ms,
+  .s3o-meter__fill {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Compact vertical execution rail (CP-PROG-05)
+
+   Replaces the horizontal five-step strip. Four milestones only: the ledger
+   cannot prove "Dispatched", so the rail does not draw it. The only motion is
+   an indeterminate pulse on the step whose evidence has not arrived; there is
+   no percentage anywhere in this component.
+   --------------------------------------------------------------------------- */
+.aip {
+  background: #ffffff;
+  border: 1px solid var(--asw-border-strong,#cbd5e1);
+  border-radius: 14px;
+  padding: 16px 18px;
+  color: var(--asw-ink,#182235);
+}
+
+.aip__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.aip__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--asw-ink,#182235);
+  letter-spacing: 0.01em;
+}
+
+.aip__badge--stale {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--asw-warning,#854d0e);
+  background: var(--asw-warning-soft,#fef3c7);
+  border: 1px solid var(--asw-warning,#854d0e);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.aip__rail {
+  display: flex;
+  flex-direction: column;
+}
+
+.aip__row {
+  display: flex;
+  gap: 12px;
+  position: relative;
+  padding-bottom: 6px;
+}
+
+/* The connector: a thin rule joining one dot to the next. Drawn behind the
+   dot so a completed step reads as a continuous path. */
+.aip__row::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 22px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--asw-border-strong,#cbd5e1);
+}
+
+.aip__row--last::before {
+  display: none;
+}
+
+.aip__row--completed::before {
+  background: var(--asw-success,#0f766e);
+}
+
+.aip__marker {
+  flex: 0 0 auto;
+  width: 24px;
+  display: flex;
+  justify-content: center;
+  padding-top: 2px;
+}
+
+.aip__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  line-height: 1;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--asw-faint,#5b6b85);
+  z-index: 1;
+}
+
+.aip__dot--completed {
+  border-color: var(--asw-success,#0f766e);
+  background: var(--asw-success,#0f766e);
+  color: #ffffff;
+}
+
+.aip__dot--active {
+  border-color: var(--asw-action,#1744bf);
+  color: var(--asw-action,#1744bf);
+  background: var(--asw-action-soft,#edf3ff);
+  animation: aip-pulse 1.4s ease-in-out infinite;
+}
+
+.aip__dot--failed {
+  border-color: var(--asw-warning,#854d0e);
+  background: var(--asw-warning-soft,#fef3c7);
+  color: var(--asw-warning,#854d0e);
+}
+
+.aip__dot--unknown {
+  border-color: var(--asw-warning,#854d0e);
+  color: var(--asw-warning,#854d0e);
+  background: #ffffff;
+}
+
+/* A step the attempt can never enter, because the write that had to carry its
+   evidence was lost. Muted and struck rather than pulsing: a pulse would say
+   work is happening, and the whole point is that none is. */
+.aip__dot--not_reached {
+  border-color: #cbd5e1;
+  color: var(--asw-faint,#5b6b85);
+  background: #ffffff;
+}
+
+.aip__content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.aip__toggle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+.aip__toggle:focus-visible {
+  outline: 2px solid var(--asw-action,#1744bf);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.aip__name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--asw-ink,#182235);
+}
+
+.aip__row--pending .aip__name {
+  color: var(--asw-muted,#475569);
+  font-weight: 500;
+}
+
+.aip__status {
+  font-size: 0.76rem;
+  color: var(--asw-muted,#475569);
+  white-space: nowrap;
+}
+
+.aip__row--completed .aip__status {
+  color: var(--asw-success,#0f766e);
+}
+
+.aip__row--active .aip__status {
+  color: var(--asw-action,#1744bf);
+}
+
+.aip__row--failed .aip__status,
+.aip__row--unknown .aip__status {
+  color: var(--asw-warning,#854d0e);
+}
+
+.aip__row--not_reached .aip__status {
+  color: var(--asw-faint,#5b6b85);
+}
+
+.aip__detail {
+  margin: 4px 0 8px;
+  padding: 10px 12px;
+  background: var(--asw-soft,#f7f9fd);
+  border-left: 3px solid #cbd5e1;
+  border-radius: 0 8px 8px 0;
+}
+
+.aip__detail p {
+  margin: 0 0 6px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--asw-muted,#475569);
+}
+
+.aip__detail p:last-child {
+  margin-bottom: 0;
+}
+
+.aip__fact {
+  font-variant-numeric: tabular-nums;
+  color: #475569;
+}
+
+.aip__blocker {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--asw-warning,#854d0e);
+  background: var(--asw-warning-soft,#fef3c7);
+  border: 1px solid var(--asw-warning,#854d0e);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.aip__note {
+  margin: 8px 0 0;
+  font-size: 0.76rem;
+  color: var(--asw-muted,#475569);
+}
+
+.aip__unavailable p {
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+  color: #475569;
+}
+
+.aip__refresh {
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--asw-action,#1744bf);
+  background: var(--asw-action-soft,#edf3ff);
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.aip__refresh:focus-visible {
+  outline: 2px solid var(--asw-action,#1744bf);
+  outline-offset: 2px;
+}
+
+/* ---------- not asked yet ----------
+   A skeleton, not a verdict. The card has no reading, so it says nothing about
+   the ledger; "could not be read" is reserved for a read that was attempted. */
+.aip__pending-line {
+  margin: 0 0 10px;
+  font-size: 0.8rem;
+  color: var(--asw-faint,#5b6b85);
+}
+
+.aip__pending-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.aip__pending-dot {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--asw-border-strong,#cbd5e1);
+}
+
+.aip__pending-bar {
+  height: 10px;
+  flex: 1 1 auto;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--asw-soft,#f7f9fd) 0%, var(--asw-border-strong,#cbd5e1) 50%, var(--asw-soft,#f7f9fd) 100%);
+  background-size: 200% 100%;
+  animation: aip-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes aip-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aip__pending-bar { animation: none; }
+}
+
+/* ---------- More details ----------
+   Collapsed by default. A native details/summary so it is keyboard-operable
+   without a custom handler and announces its own expanded state. */
+.aip__more {
+  margin-top: 12px;
+  border-top: 1px solid var(--asw-soft,#f7f9fd);
+  padding-top: 10px;
+}
+
+.aip__more-summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aip__more-summary::-webkit-details-marker {
+  display: none;
+}
+
+.aip__more-summary::before {
+  content: 'chevron_right';
+  font-family: 'Material Symbols Outlined';
+  font-size: 16px;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+
+.aip__more[open] > .aip__more-summary::before {
+  transform: rotate(90deg);
+}
+
+.aip__more-summary:focus-visible {
+  outline: 2px solid var(--asw-action,#1744bf);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.aip__facts {
+  display: grid;
+  grid-template-columns: minmax(96px, auto) 1fr;
+  gap: 4px 12px;
+  margin: 10px 0 0;
+}
+
+.aip__fact-label {
+  font-size: 0.74rem;
+  color: var(--asw-muted,#475569);
+}
+
+.aip__fact-value {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--asw-muted,#475569);
+  word-break: break-word;
+}
+
+.aip__more-note {
+  margin: 10px 0 0;
+  font-size: 0.72rem;
+  color: var(--asw-faint,#5b6b85);
+}
+
+/* Indeterminate only. No width is ever set from elapsed time: the system does
+   not know how much work remains, so it must not imply a fraction. */
+.aip__indeterminate {
+  position: relative;
+  height: 4px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: var(--asw-border-strong,#cbd5e1);
+  overflow: hidden;
+}
+
+.aip__indeterminate::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 35%;
+  border-radius: 999px;
+  background: var(--asw-action,#1744bf);
+  animation: aip-slide 1.6s ease-in-out infinite;
+}
+
+@keyframes aip-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(29, 78, 216, 0.35); }
+  50% { box-shadow: 0 0 0 5px rgba(29, 78, 216, 0); }
+}
+
+@keyframes aip-slide {
+  0% { left: -35%; }
+  100% { left: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aip__dot--active,
+  .aip__indeterminate::after {
+    animation: none;
+  }
+  .aip__indeterminate::after {
+    left: 0;
+    width: 100%;
+    opacity: 0.5;
+  }
+}
+
+/* Rejected-objective history is a `details` now (CP-FINAL-05): collapsed by
+   default, keyboard operable, with expanded-state semantics from the platform.
+   The default disclosure triangle is replaced by the existing section head so
+   the layout is unchanged when open. */
+.s3o-section--history > summary.s3o-section__head {
+  cursor: pointer;
+  list-style: none;
+  display: block;
+}
+
+.s3o-section--history > summary.s3o-section__head::-webkit-details-marker {
+  display: none;
+}
+
+.s3o-section--history > summary.s3o-section__head:focus-visible {
+  outline: 2px solid var(--asw-action,#1744bf);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+
+/* The generation control sits under the proposals it creates. It is always
+   present and states its own eligibility, so a spent pass reads as spent
+   rather than as a missing feature. */
+.s3o-generate {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--s3o-line, var(--asw-soft,#f7f9fd));
+}
+
+.s3o-generate .s3o-section__help {
+  margin: 0;
+}
+
+/* Selection, in front of the same decision route. The tick stages a proposal;
+   nothing is written until the action is pressed. It is a separate row from the
+   generation control because the two answer different questions: which
+   objectives to add, and whether another pass is available at all. */
+.s3o-select {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--s3o-line, var(--asw-soft,#f7f9fd));
+  border-radius: 10px;
+  background: var(--s3o-surface-alt, var(--asw-soft,#f7f9fd));
+}
+
+.s3o-select__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.s3o-select__meta {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--s3o-muted, var(--asw-muted,#475569));
+}
+
+.s3o-select .s3o-section__help {
+  margin: 0;
+}
+
+/* The tick sits in the card's badge row, before the ordinal, so the reader sees
+   what can be chosen and what it is called without scanning to the footer. */
+.s3o-prop__select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--s3o-muted, var(--asw-muted,#475569));
+  cursor: pointer;
+  user-select: none;
+}
+
+.s3o-prop__select input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--s3o-action, var(--asw-action,#1744bf));
+}
+
+.s3o-prop__select input[type='checkbox']:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* Mandatory (fixed) research objective marker. Additive: the plain .s3e-tag is
+   left unstyled, so existing cards keep their current appearance. */
+.s3e .s3e-tag--fixed { display:inline-block; margin-left:8px; padding:2px 8px;
+  border-radius:999px; border:1px solid var(--border); color:var(--ink);
+  font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+
+/* Restored V3 diagnosis cards — source-exact hierarchy from the original HTML.
+   Scoped to .rv3-finding-card so the rest of the Stage 3 surface keeps its own
+   card, tile and badge scale. */
+.s3e .rv3-finding-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 18px;
+  margin: 14px 0;
+  color: #182438;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.s3e .rv3-finding-card h3 {
+  font-size: 18px;
+  line-height: 1.5;
+  font-weight: 700;
+  margin: 8px 0 12px;
+  letter-spacing: normal;
+  color: #182438;
+}
+.s3e .rv3-finding-card p {
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 10px 0;
+  color: #182438;
+  overflow-wrap: anywhere;
+}
+.s3e .rv3-finding-card strong { font-weight: 700; }
+.s3e .rv3-finding-card .rv3-tag {
+  display: inline-block;
+  background: #e8f5ee;
+  color: #154b39;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+  margin-bottom: 7px;
+}
+.s3e .rv3-finding-card .rv3-divider {
+  border: 0;
+  border-top: 1px solid #dbe2ea;
+  margin: 14px 0 0;
+}
+.s3e .rv3-finding-card .rv3-coverage {
+  border-top: 1px solid #dbe2ea;
+  padding-top: 10px;
+  margin-top: 14px;
+}
+.s3e .rv3-finding-card .rv3-audit {
+  margin-top: 0;
+}
+.s3e .rv3-finding-card .rv3-audit summary {
+  cursor: pointer;
+  min-height: 40px;
+  display: list-item;
+  padding: 8px 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #182438;
+}
+.s3e .rv3-finding-card .rv3-route-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.s3e .rv3-finding-card .rv3-route-table th,
+.s3e .rv3-finding-card .rv3-route-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #dbe2ea;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.s3e .rv3-finding-card .rv3-route-table th {
+  width: 38%;
+  font-weight: 700;
+  white-space: normal;
+}
+.s3e .rv3-finding-card .rv3-audit-note {
+  color: #475569;
+  font-size: 14px;
+  margin: 10px 0 0;
+}
+.s3e .rv3-finding-card .s3v-actions {
+  border-top: 1px solid #dbe2ea;
+  margin-top: 14px;
+  padding-top: 10px;
+}
+@media(max-width:600px) {
+  .s3e .rv3-finding-card { padding: 14px; }
+  .s3e .rv3-finding-card .rv3-route-table { font-size: 14px; }
+  .s3e .rv3-finding-card .rv3-route-table th,
+  .s3e .rv3-finding-card .rv3-route-table td { padding: 8px 4px; }
+}
+
+/* ---- Exact reference explanation layer (Stage 3 only) -------------------
+   These are scoped equivalents of the reference `.insight-explanation`,
+   `.insight-source`, `.permanent-card`, `.result-summary` and `.metrics`
+   blocks. They sit on the existing `.rv3-*` card, so no global selector and
+   no second scroll container is introduced. */
+.s3e .rv3-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+  margin: 20px 0;
+}
+.s3e .rv3-metric {
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 12px;
+  min-width: 0;
+  background: #fff;
+}
+.s3e .rv3-metric small { color: #475569; font-size: 13px; line-height: 1.4; }
+.s3e .rv3-metric strong { display: block; font-size: 22px; color: #182438; }
+.s3e .rv3-result-summary {
+  margin: 20px 0;
+  border-top: 1px solid #cbd5e1;
+  padding-top: 16px;
+}
+.s3e .rv3-result-summary h3 { font-size: 18px; margin: 8px 0 12px; color: #182438; }
+.s3e .rv3-result-summary p { font-size: 16px; line-height: 1.5; margin: 10px 0; }
+.s3e .rv3-muted { color: #475569; }
+.s3e .rv3-finding-card .rv3-insight-explanation {
+  padding: 16px 18px;
+  margin: 18px 0;
+  background: #f0f5fa;
+  border-left: 3px solid #153b65;
+}
+.s3e .rv3-finding-card .rv3-insight-explanation h4 {
+  font-size: 17px;
+  margin: 0 0 12px;
+  color: #153b65;
+  letter-spacing: normal;
+}
+.s3e .rv3-finding-card .rv3-insight-explanation p {
+  margin: 0 0 12px;
+  line-height: 1.65;
+  font-size: 16px;
+}
+.s3e .rv3-finding-card .rv3-insight-explanation p:last-child { margin-bottom: 0; }
+.s3e .rv3-finding-card .rv3-insight-explanation p + p { margin-top: 12px; }
+.s3e .rv3-finding-card .rv3-insight-source h4 {
+  font-size: 16px;
+  margin: 18px 0 6px;
+  color: #182438;
+}
+.s3e .rv3-finding-card .rv3-insight-source p {
+  margin: 4px 0 14px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.s3e .rv3-finding-card .rv3-insight-source .rv3-route-table th { width: 48%; }
+.s3e .rv3-finding-card .rv3-coverage-note {
+  border-top: 1px solid #dbe2ea;
+  padding-top: 10px;
+  margin-top: 14px;
+}
+.s3e .rv3-finding-card .rv3-note {
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 10px 0 0;
+}
+.s3e .rv3-finding-card.rv3-permanent-card {
+  padding: 14px 18px;
+  margin: 14px 0;
+}
+.s3e .rv3-finding-card.rv3-permanent-card h3 {
+  font-size: 18px;
+  margin: 8px 0 12px;
+}
+.s3e .rv3-finding-card.rv3-permanent-card p { margin: 6px 0; }
+@media(max-width:600px) {
+  .s3e .rv3-result-summary { margin: 14px 0; padding-top: 12px; }
+  .s3e .rv3-metrics { gap: 8px; }
+  .s3e .rv3-metric { padding: 10px; }
+  .s3e .rv3-finding-card .rv3-insight-explanation { padding: 14px; margin: 14px 0; }
+  .s3e .rv3-finding-card.rv3-permanent-card { padding: 14px; }
+}
+
+/* The mounted V3 review starts at its metrics; the workspace supplies its header. */
+.s3e > .asw-stephead { margin-bottom: 16px; }
+.s3e > .s3e-layout > .s3e-main > .rv3-metrics:first-child { margin-top: 0; }
+.s3e > .s3e-layout > .s3e-main > .rv3-result-summary { margin-top: 8px; }
+.s3e .s3e-rail > .s3e-card > h3:first-child { margin-top: 0; }

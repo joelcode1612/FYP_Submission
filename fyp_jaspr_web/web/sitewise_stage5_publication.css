@@ -1,0 +1,753 @@
+/* Stage 5 — Review & Publication.
+ *
+ * This sheet is loaded after sitewise_cq_step5.css. It contains only the final
+ * Stage 5 review overrides: three summary cards, three-column question rows,
+ * compact objective filters, the read-only flow panel below the list, and the
+ * single publication-readiness card. The earlier prototype palette, Inter
+ * font, four-column row grid, tab bar and unmounted design-card rules have been
+ * removed. All colour, spacing and typography come from the existing SiteWise
+ * tokens defined on .cq5 in the base sheet.
+ */
+
+.cq5 {
+  color: var(--cq-ink);
+  background: var(--cq-canvas);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.cq5 button:focus-visible,
+.cq5 summary:focus-visible,
+.cq5 input:focus-visible {
+  outline: 3px solid var(--cq-blue);
+  outline-offset: 3px;
+}
+
+/* Layout ------------------------------------------------------------------ */
+
+/* Both columns are grid children with an explicit top edge. The former fixed
+   296px rail floor pushed the main column into horizontal overflow at narrower
+   desktop widths, so the rail now shrinks with the viewport. */
+.cq5 .cqr-layout {
+  grid-template-columns: minmax(0, 1fr) clamp(288px, 24vw, 320px);
+  gap: 14px;
+  align-items: start;
+}
+.cq5 .cqr-layout > * {
+  min-width: 0;
+}
+
+.cq5 .cqr-loading-card {
+  padding: 8px 18px 18px;
+}
+
+.cq5 .cqr-status-loading {
+  padding: 12px 18px;
+}
+
+/* Header: Stage 4's approved page-head typography, carried into the component
+   so the two stages read as one workspace family. */
+.cq5 .cqr-head {
+  align-items: flex-start;
+  padding: 4px 2px 14px;
+}
+.cq5 .cqr-head h2 {
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.3px;
+}
+.cq5 .cqr-head__sub {
+  max-width: 72ch;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Summary cards: the base sheet already defines the three-card grid. These
+   rules keep the parent from painting a fourth panel and give each cell an
+   identical three-row track so labels and numbers align across all three. */
+.cq5 .cqr-meta {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.cq5 .cqr-meta__cell {
+  height: 100%;
+  min-height: 108px;
+  align-content: start;
+  grid-template-rows: minmax(28px, auto) auto 1fr;
+  padding: 14px 16px;
+}
+.cq5 .cqr-meta__v {
+  margin-top: 2px;
+}
+.cq5 .cqr-meta__sub {
+  align-self: start;
+}
+
+/* Questionnaire list ------------------------------------------------------ */
+
+.cq5 .cqr-list__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 20px 6px;
+}
+
+.cq5 .cqr-list__count {
+  color: var(--cq-ink);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.cq5 .cqr-list__note {
+  color: var(--cq-muted);
+  font-size: 11px;
+}
+
+.cq5 .cqr-qmeta {
+  margin-top: 4px;
+  color: var(--cq-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* The row is a three-track grid: fixed number, shrinkable content, fixed
+   expansion control. A long stem wraps inside the middle track instead of
+   pushing the chevron out of the card. */
+.cq5 .cqr-row {
+  grid-template-columns: 44px minmax(0, 1fr) 28px;
+  align-items: start;
+  gap: 10px;
+}
+.cq5 .cqr-row > div {
+  min-width: 0;
+}
+.cq5 .cqr-chev {
+  justify-self: end;
+  align-self: start;
+  flex: 0 0 auto;
+}
+.cq5 .cqr-inline {
+  min-width: 0;
+  padding-left: 58px;
+  overflow-wrap: anywhere;
+}
+
+.cq5 .cqr-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 20px 8px;
+  padding: 4px;
+  border: 1px solid var(--cq-line);
+  border-radius: 10px;
+  background: var(--cq-blue-soft);
+}
+.cq5 .cqr-filter button + button {
+  margin-left: 0;
+}
+
+.cq5 .cqr-filter button {
+  width: auto;
+  min-width: 74px;
+  min-height: 32px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cq-muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cq5 .cqr-filter button:hover {
+  background: var(--surface);
+  color: var(--cq-ink);
+}
+
+.cq5 .cqr-filter button.is-active,
+.cq5 .cqr-filter button.is-active:hover {
+  background: var(--cq-blue);
+  color: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--cq-blue-dark);
+}
+
+.cq5 .cqr-filter__short {
+  display: inline;
+}
+
+/* The full label is retained for assistive technology and for existing exact
+   text assertions; the compact label is what the reader sees. */
+.cq5 .cqr-filter .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Read-only flow ---------------------------------------------------------- */
+
+.cq5 .cqr-flow {
+  margin-top: 14px;
+}
+
+.cq5 .cqr-flow > summary,
+.cq5 .cqr-ready > summary,
+.cq5 .cqr-collection > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.cq5 .cqr-flow > summary::-webkit-details-marker,
+.cq5 .cqr-ready > summary::-webkit-details-marker,
+.cq5 .cqr-collection > summary::-webkit-details-marker {
+  display: none;
+}
+
+.cq5 .cqr-flow__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 18px;
+}
+
+.cq5 .cqr-flow__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 8px;
+  background: var(--cq-blue-soft);
+  color: var(--cq-blue);
+}
+
+.cq5 .cqr-flow__copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cq5 .cqr-flow__copy strong {
+  display: block;
+  color: var(--cq-ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.cq5 .cqr-flow__copy p {
+  margin: 2px 0 0;
+  color: var(--cq-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.cq5 .cqr-flow__chev {
+  flex: 0 0 auto;
+  color: var(--cq-muted);
+  transition: transform 160ms ease;
+}
+
+.cq5 .cqr-flow[open] .cqr-flow__chev {
+  transform: rotate(180deg);
+}
+
+.cq5 .cqr-flow__body {
+  padding: 0 18px 14px;
+}
+
+.cq5 .cqr-flow__row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--cq-line);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.cq5 .cqr-flow__k {
+  color: var(--cq-muted);
+  font-weight: 700;
+}
+
+.cq5 .cqr-flow__v {
+  min-width: 0;
+  color: var(--cq-ink);
+  overflow-wrap: anywhere;
+}
+.cq5 .cqr-flow__row {
+  align-items: start;
+}
+
+.cq5 .cqr-flow__foot {
+  margin: 8px 0 0;
+  color: var(--cq-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+/* Publication readiness --------------------------------------------------- */
+
+.cq5 .cqr-pub .cqr-card__head h3 {
+  font-size: 14px;
+}
+
+.cq5 .cqr-card__state {
+  max-width: 100%;
+  border-color: var(--cq-line);
+  background: var(--cq-blue-soft);
+  color: var(--cq-blue-dark);
+  font-size: 10px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.cq5 .cqr-prep small {
+  margin-left: 4px;
+  color: var(--cq-muted);
+  white-space: nowrap;
+}
+
+.cq5 .cqr-pub .cqr-pad,
+.cq5 .cqr-pub .cqr-gate__act {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--cq-muted);
+}
+
+.cq5 .cqr-pub .cqr-pad p,
+.cq5 .cqr-pub .cqr-gate__act p {
+  margin: 0;
+}
+
+.cq5 .cqr-pub .cq-publish {
+  margin-top: 10px;
+}
+
+.cq5 .cqr-status-refresh {
+  display: block;
+  width: calc(100% - 36px);
+  margin: 10px 18px 14px;
+  min-height: 34px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+
+.cq5 .cqr-ready {
+  margin: 0 18px 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cq-line);
+}
+
+.cq5 .cqr-ready__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--cq-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.cq5 .cqr-ready__count {
+  color: var(--cq-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cq5 .cqr-ready__row {
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.cq5 .cqr-ready__copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cq5 .cqr-ready--code {
+  margin-bottom: 16px;
+}
+
+/* Readable explanations of the server's refusal codes (A11).
+ *
+ * The code was previously visible only inside "Technical details", as raw
+ * JSON. Each blocker is now stated in the owner's terms — what is incomplete,
+ * what it affects, what to do next — above the technical disclosure, which
+ * stays available but is no longer the only account of the refusal. */
+.cq5 .cqr-blockers {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+
+.cq5 .cqr-blocker {
+  border: 1px solid var(--cq-line);
+  border-left: 3px solid var(--cq-blue);
+  border-radius: 8px;
+  background: #fff;
+  padding: 11px 13px;
+  min-width: 0;
+}
+
+.cq5 .cqr-blocker__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.cq5 .cqr-blocker__head strong {
+  font-size: 13px;
+  color: var(--cq-ink);
+}
+
+.cq5 .cqr-blocker__code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: var(--cq-muted);
+  overflow-wrap: anywhere;
+}
+
+.cq5 .cqr-blocker__flag {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  border-left: 3px solid #d9a441;
+  border-radius: 0 6px 6px 0;
+  background: #fdf8ee;
+  color: #7a5310;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cq5 .cqr-blocker__row {
+  display: grid;
+  grid-template-columns: minmax(120px, 150px) minmax(0, 1fr);
+  gap: 2px 12px;
+  padding: 4px 0;
+  align-items: start;
+}
+
+.cq5 .cqr-blocker__k {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cq-muted);
+}
+
+.cq5 .cqr-blocker__v {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--cq-ink);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .cq5 .cqr-blocker__row {
+    grid-template-columns: 1fr;
+    gap: 1px;
+  }
+}
+
+.cq5 .cqr-target__input-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cq5 #cq-respondent-target {
+  flex: 1 1 120px;
+  min-width: 0;
+  max-width: 100%;
+}
+.cq5 .cq-candidate__set {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cq5 .cqr-collection__metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+.cq5 .cqr-ready__row,
+.cq5 .cqr-blocker__row {
+  align-items: start;
+}
+.cq5 .cqr-diagnostics {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 10px 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--cq-blue-soft);
+  color: var(--cq-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cq5 .cqr-scope-note {
+  margin: 0 20px 8px;
+  padding: 7px 10px;
+  border-left: 3px solid var(--cq-blue);
+  border-radius: 0 6px 6px 0;
+  background: var(--cq-blue-soft);
+  color: var(--cq-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.cq5 .cqr-scope-note.is-warn {
+  border-left-color: #d9a441;
+  background: #fdf8ee;
+  color: #7a5310;
+}
+
+/* Collection management is mounted only after a verified publication. */
+.cq5 .cqr-collection {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--cq-line);
+}
+
+.cq5 .cqr-collection > summary {
+  padding: 0 18px;
+}
+
+.cq5 .cqr-collection .cq-candidate {
+  margin-top: 10px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--cq-blue-soft);
+}
+
+.cq5 .cqr-collection .cq-candidate__num {
+  width: 76px;
+  font-size: 14px;
+  text-align: right;
+}
+
+.cq5 .cqr-collection .cq-candidate__set {
+  padding: 6px 10px;
+  font-size: 11.5px;
+}
+
+/* Compact inline controls ------------------------------------------------- */
+
+.cq5 .cqr-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--cq-line);
+}
+.cq5 .cqr-card__head h3 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cq5 .cqr-card__head > button.cq-secondary,
+.cq5 .cqr-preview,
+.cq5 .cqr-foot button {
+  width: auto;
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.cq5 .cqr-preview {
+  white-space: nowrap;
+}
+
+/* Responsive -------------------------------------------------------------- */
+
+@media (max-width: 1080px) {
+  .cq5 .cqr-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cq5 .cqr-rail {
+    margin-top: 4px;
+  }
+}
+
+@media (max-width: 760px) {
+  .cq5 .cqr-filter {
+    display: flex;
+    margin-inline: 16px;
+  }
+
+  .cq5 .cqr-filter button {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .cq5 .cqr-list__bar {
+    padding-inline: 16px;
+  }
+
+  .cq5 .cqr-flow__row,
+  .cq5 .cqr-ready__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+
+  .cq5 .cqr-flow__summary,
+  .cq5 .cqr-flow__body,
+  .cq5 .cqr-collection > summary,
+  .cq5 .cqr-collection .cq-candidate {
+    padding-inline: 16px;
+  }
+
+  .cq5 .cqr-status-refresh {
+    width: calc(100% - 32px);
+    margin-inline: 16px;
+  }
+
+  .cq5 .cqr-head {
+    flex-direction: column;
+  }
+}
+
+/* Stage 5 shell: same approved treatment as Stage 4, scoped to this stage. */
+.asw-page--stage5 .page-head__title {
+  font-size: 24px;
+  line-height: 1.3;
+  font-weight: 650;
+  letter-spacing: -0.3px;
+}
+.asw-page--stage5 .page-head__description {
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.asw-stage5-journey .sw-assessment-journey {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.asw-stage5-journey .sw-assessment-journey__eyebrow,
+.asw-stage5-journey .sw-assessment-journey__heading,
+.asw-stage5-journey .sw-assessment-journey__hint,
+.asw-stage5-journey .sw-assessment-journey__sub,
+.asw-stage5-journey .sw-assessment-journey__progress,
+.asw-stage5-journey .sw-assessment-journey__percentage,
+.asw-stage5-journey .sw-assessment-journey__footer {
+  display: none;
+}
+.asw-stage5-journey .sw-assessment-journey__steps {
+  gap: 0;
+}
+.asw-stage5-journey .sw-assessment-journey__circle {
+  width: 30px;
+  height: 30px;
+}
+.asw-stage5-journey .sw-assessment-journey__step-title {
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .cq5 .cqr-scope-note,
+  .cq5 .cqr-filter {
+    margin-inline: 16px;
+  }
+  .cq5 .cqr-inline {
+    padding-left: 52px;
+  }
+  .cq5 .cqr-collection__metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cq5 .cqr-flow__chev {
+    transition: none;
+  }
+}
+
+/* Final Stage 5 alignment: use the same inset for all rail sections, allow
+   narrow workspace widths (not only narrow viewports), and never clip labels. */
+.cq5 {
+  --cqr-inset: 18px;
+  container-type: inline-size;
+}
+.cq5 .cqr-meta__cell { min-width: 0; height: auto; }
+.cq5 .cqr-meta__k { overflow-wrap: anywhere; }
+.cq5 .cqr-card__head,
+.cq5 .cqr-list__bar,
+.cq5 .cqr-pubreq__head,
+.cq5 .cqr-pubdiag__summary,
+.cq5 .cqr-pubdiag__head { flex-wrap: wrap; }
+.cq5 .cqr-card__head,
+.cq5 .cqr-list__bar,
+.cq5 .cqr-list,
+.cq5 .cqr-pad,
+.cq5 .cqr-foot,
+.cq5 .cqr-gate__act { padding-inline: var(--cqr-inset); }
+.cq5 .cqr-filter,
+.cq5 .cqr-scope-note { margin-inline: var(--cqr-inset); }
+.cq5 .cqr-card__head > button.cq-secondary,
+.cq5 .cqr-preview { max-width: 100%; white-space: normal; text-align: center; }
+.cq5 .cqr-row > div { min-width: 0; }
+.cq5 .cqr-qmeta { margin-bottom: 0; }
+.cq5 .cqr-prep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px var(--cqr-inset); color: var(--cq-muted); font-size: 12px; border-bottom: 1px solid var(--cq-line); }
+.cq5 .cqr-prep small { margin-left: auto; }
+.cq5 .cqr-chev { width: 28px; min-height: 28px; color: var(--cq-muted); }
+.cq5 .cqr-pubreq,
+.cq5 .cqr-pubdiag,
+.cq5 .cqr-distribution { margin: 12px var(--cqr-inset); padding-top: 12px; border-top: 1px solid var(--cq-line); min-width: 0; }
+.cq5 .cqr-pubreq__copy,
+.cq5 .cqr-pubdiag__body,
+.cq5 .cqr-distribution { overflow-wrap: anywhere; }
+.cq5 .cqr-pubreq__count { white-space: normal; }
+.cq5 .cqr-distribution h4 { margin: 0 0 8px; font-size: 13px; }
+.cq5 .cqr-distribution p { margin: 0 0 8px; font-size: 12px; color: var(--cq-muted); }
+.cq5 .cqr-distribution button { width: 100%; white-space: normal; }
+.cq5 .cqr-pub .cqr-target { border-top: 1px solid var(--cq-line); }
+.cq5 .cqr-pub .cqr-target > h3 { padding-inline: var(--cqr-inset); }
+.cq5 .cqr-pub .cqr-target__label,
+.cq5 .cqr-pub .cqr-target__input-row,
+.cq5 .cqr-pub .cqr-target__note,
+.cq5 .cqr-pub .cqr-collection__metrics,
+.cq5 .cqr-pub .cqr-collection__progress,
+.cq5 .cqr-pub .cqr-collection__progress-head { margin-inline: var(--cqr-inset); }
+.cq5 .cqr-status-refresh { width: calc(100% - 2 * var(--cqr-inset)); margin-inline: var(--cqr-inset); }
+.cq5 .cqr-pubdiag__row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.cq5 .cqr-pub .cqr-blocker__row { grid-template-columns: minmax(0, 1fr); }
+@container (max-width: 740px) {
+  .cq5 .cqr-layout { grid-template-columns: minmax(0, 1fr); }
+  .cq5 .cqr-rail { margin-top: 0; }
+}
+@container (max-width: 560px) {
+  .cq5 .cqr-meta { grid-template-columns: minmax(0, 1fr); }
+  .cq5 .cqr-row { grid-template-columns: 40px minmax(0, 1fr) 28px; gap: 8px; }
+  .cq5 .cqr-inline { padding-left: 52px; }
+  .cq5 .cqr-filter button { flex: 1 1 auto; min-width: 0; white-space: normal; }
+}
+@media (max-width: 760px) {
+  .cq5 { --cqr-inset: 16px; }
+  .cq5 .cqr-row { grid-template-columns: 40px minmax(0, 1fr) 28px; gap: 8px; }
+}

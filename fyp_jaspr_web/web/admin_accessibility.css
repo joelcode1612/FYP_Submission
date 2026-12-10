@@ -1,0 +1,22 @@
+/* Contrast and readability for Admin-specific dashboard and directory elements. */
+.app-shell.app-shell--admin .bento-kpis .kpi :is(.k,.v,.n) { text-shadow: none; }
+.app-shell.app-shell--admin :is(.bento-card,.bento-hero) { box-shadow: none; overflow-wrap: anywhere; }
+.app-shell.app-shell--admin :is(.card-note,.hero-badge) {
+  font-size: var(--admin-small);
+  line-height: 1.45;
+  white-space: normal;
+  height: auto;
+  color: #e7e9f2;
+}
+.app-shell.app-shell--admin .hero-badge { padding: 4px 8px; background: #34394a; }
+.app-shell.app-shell--admin .donut-center .dc-k {
+  font-size: var(--admin-small);
+  text-transform: none;
+  letter-spacing: normal;
+  color: #e7e9f2;
+}
+.app-shell.app-shell--admin .app-main :is(.al2-field-label,.al2-stat__top,.al2-overline,.al2-pager__caption,.auu-date,.auu-protected,.sa-event-meta) {
+  font-size: var(--admin-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
