@@ -34,4 +34,4 @@ The reduced installer previously installed 120,149 rows (~79 MB) for the eight K
 
 ## Database package distribution
 
-The full package is approximately 17 GiB and is intentionally not published to GitHub. It must be transferred through an owner-approved external distribution mechanism, then extracted directly into `data/spatial/`. Verify every SQL file against `data_manifest.csv` (size and SHA-256) before installation. Do not publish private records, authentication data or restricted media.
+The complete package is approximately 17 GiB and is intentionally not published to GitHub. `schema.sql`, `install.sql`, `verify_installation.sql` and these instructions are lightweight and may be published; the numbered `data/data_part_*.sql` files and `data_manifest.csv` must be obtained through an owner-approved external distribution mechanism and extracted directly into `data/spatial/`. Verify every SQL file against the distributed `data_manifest.csv` (size and SHA-256) before installation. No authorized external distribution destination currently exists. Do not publish private records, authentication data or restricted media.
