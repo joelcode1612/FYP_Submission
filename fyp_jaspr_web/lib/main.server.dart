@@ -29,8 +29,9 @@ import 'package:sitewise_jaspr_web/features/authentication/data/auth_service.dar
 import 'package:sitewise_jaspr_web/core/routing/ssr_service.dart';
 import 'package:sitewise_jaspr_web/features/authentication/data/staff_guard.dart';
 
-// This file is generated automatically by Jaspr, do not remove or edit.
-import 'main.server.options.dart';
+// This dormant SSR entrypoint does not run a Jaspr build. The generated
+// `main.server.options.dart` is therefore absent; use the public default
+// options so static analysis remains clean without changing the active client build.
 
 void main() {
   // Same-origin API proxy: browser /api/* and /health requests are forwarded to
@@ -46,7 +47,7 @@ void main() {
   ServerApp.addMiddleware(createStaffGuard(kBackendApiBase));
 
   Jaspr.initializeApp(
-    options: defaultServerOptions,
+    options: const ServerOptions(),
     // One isolate per render: the request-scoped `WebAuth` session and the
     // `AppLocator` singletons are statics, and isolates keep two concurrent
     // visitors from overwriting each other's identity.

@@ -8,8 +8,8 @@ SiteWise is a property marketplace with location intelligence, property verifica
 - `fyp_jaspr_web/` — Jaspr client (`lib/`) and static web assets (`web/`).
 - `fyp_mobile_app/` — Flutter mobile client.
 - `shared_logic/` — framework-independent Dart domain and application logic.
-- `backend/baseline/` — the single authoritative fresh-install database baseline.
-- `data/spatial/` — reduced, dependency-complete geographical dataset.
+- `backend/baseline/` — compatibility schema baseline used by the legacy reduced installer; do not combine it with the full package on the same database.
+- `data/spatial/` — database installation directory. The large full database package is not published to GitHub and must be obtained separately; its `install.sql` is the future authoritative entry point but is currently blocked while extraction is incomplete. `install_reduced_spatial.sql` is temporarily retained for the reduced demonstration procedure.
 - `docs/` — installation, database, architecture, ML, demonstration and limitations.
 
 ## Prerequisites
@@ -18,26 +18,35 @@ Python 3.11+, PostgreSQL 18 with PostGIS 3.6 / pgRouting 4, Dart SDK 3.12+, Flut
 
 ## Quick start
 
-```sh
-# 1. Create an empty database and apply the baseline in filename order.
-#    See docs/DATABASE_SETUP.md for the full command list.
+```powershell
+python -m venv backend\.venv
+backend\.venv\Scripts\python.exe -m pip install -e "backend[dev]"
 
-# 2. Load the reduced geographical dataset after the baseline.
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f data/spatial/install_reduced_spatial.sql
+Copy-Item backend\.env.example backend\.env
+# Fill in backend/.env, including DATABASE_URL and a private SECRET_KEY.
+# Never commit backend/.env.
 
-# 3. Backend
-python -m venv .venv
-.venv/Scripts/pip install -e "backend[dev]"
-cp backend/.env.example backend/.env    # fill in values; never commit .env
+cd fyp_jaspr_web\tool
+npm ci
+cd ..\..
+dart pub get
+node fyp_jaspr_web\tool\gen_auth_config.js
+node fyp_mobile_app\tool\ensure_sitewise_dev_config.js
 
-# 4. Web client
-cd fyp_jaspr_web && dart pub get && dart run jaspr_cli:jaspr build
+cd fyp_jaspr_web
+dart run jaspr_cli:jaspr build
+cd ..
 
-# 5. Start the root run-sitewise.ps1 launcher on port 8090
+# For the current reduced demonstration procedure, apply backend/baseline/*.sql
+# then data/spatial/install_reduced_spatial.sql as described in docs/DATABASE_SETUP.md.
+# The complete data/spatial/install.sql procedure remains blocked until extraction finishes.
+
+.\verify-installation.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run-sitewise.ps1 -Port 8090
 ```
 
-Full startup and verification commands are in `docs/INSTALLATION.md`.
+Full startup and verification commands are in `docs/INSTALLATION.md` and `REQUIRED_INSTALLATION_FILES.md`.
 
 ## Demonstration and limitations
 
-See `docs/DEMONSTRATION.md` and `docs/LIMITATIONS.md`. The dataset is a reduced Kota Damansara demonstration set, not a nationwide production dataset. Simulated evaluation records are not installed by default and must never be presented as customer research.
+See `docs/DEMONSTRATION.md` and `docs/LIMITATIONS.md`. The reduced installer bundles a Kota Damansara demonstration subset. The complete database package is present in `data/spatial/` but remains incomplete until the outstanding extraction units are finished. Simulated evaluation records are not installed by default and must never be presented as customer research.

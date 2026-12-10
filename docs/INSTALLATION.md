@@ -21,7 +21,7 @@ Copy-Item backend\.env.example backend\.env
 
 ## Database
 
-See `docs/DATABASE_SETUP.md`. Apply `backend/baseline/*.sql` in filename order to an EMPTY database, then load `data/spatial/install_reduced_spatial.sql`. Do not apply these files to the live development database.
+See `docs/DATABASE_SETUP.md`. The future authoritative full entry point is `data/spatial/install.sql`, with verification via `data/spatial/verify_installation.sql`; it is currently blocked because extraction is incomplete. The temporarily retained reduced demonstration path applies `backend/baseline/*.sql` in filename order to an EMPTY database, then `data/spatial/install_reduced_spatial.sql`. Do not apply both procedures to the same database or to the live development database.
 
 ## Web
 

@@ -2,7 +2,7 @@
 
 ## Fresh installation
 
-`backend/baseline/` is the only supported fresh-install path. It was generated from a read-only schema dump of the verified PostgreSQL 18.4 development database and contains no passwords or owner information.
+The future authoritative full installation entry point is `data/spatial/install.sql`. The large full database package is not published to GitHub; obtain it through an owner-approved separate distribution channel before using it. It is currently blocked because the full extraction is incomplete. Do not treat it as installable until `install.sql` reports the package complete. The legacy `backend/baseline/` path remains available for the temporary reduced demonstration procedure only. It was generated from a read-only schema dump of the verified PostgreSQL 18.4 development database and contains no passwords or owner information.
 
 Apply in order with `ON_ERROR_STOP=1`:
 
@@ -22,7 +22,7 @@ Tracking tables are created EMPTY. No historical revision is stamped: the baseli
 
 ## Reduced geographical data
 
-`data/spatial/install_reduced_spatial.sql` installs a dependency-complete subset covering the eight Kota Damansara demonstration properties and a ~0.02 degree spatial envelope. Apply it after the baseline. It contains 120,149 rows (~79 MB) and omits personal user identifiers.
+`data/spatial/install_reduced_spatial.sql` is temporarily retained for the legacy reduced demonstration path. It installs a dependency-complete subset covering the eight Kota Damansara demonstration properties and a ~0.02 degree spatial envelope after `backend/baseline/*.sql`. It contains 120,149 rows (~79 MB), sets `owner_user_id` to NULL for bundled properties, and omits respondent answers, device identifiers, credentials and WorldPop raster tiles. Do not apply the reduced procedure and the full package procedure to the same database.
 
 WorldPop raster tiles are not redistributed here. Acquire and load them with `backend/scripts/data/fetch_worldpop_agesex.py` following its module docstring if age-band population features are required.
 

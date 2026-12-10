@@ -313,7 +313,7 @@ else {
 $psqlExe = Get-CommandPath 'psql'
 if ($psqlExe -eq '') {
     Add-Check -Category 'System' -Name 'PostgreSQL client (psql)' -Requirement 'OPTIONAL' -Status 'WARNING' `
-        -Detected 'not found on PATH' -Expected 'psql available to apply backend/baseline/*.sql' `
+        -Detected 'not found on PATH' -Expected 'psql available for data/spatial/install.sql or the temporary reduced procedure' `
         -Action 'Install the PostgreSQL client tools if you will initialise a database on this machine.'
 }
 else {

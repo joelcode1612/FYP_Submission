@@ -10,7 +10,8 @@ The following are obtained when cloning this repository; do not copy them manual
 - Backend dependency manifest: `backend/pyproject.toml`
 - Backend environment template: `backend/.env.example`
 - Backend launcher: `backend/start-api.ps1`
-- Fresh-install database baseline: `backend/baseline/*.sql` and `backend/baseline/README.md`
+- Database installation directory and reduced fallback: `data/spatial/README.md` and `data/spatial/install_reduced_spatial.sql`. The large complete package files are not published to GitHub; obtain them separately as described in section F.
+- Legacy reduced-install baseline: `backend/baseline/*.sql` and `backend/baseline/README.md`
 - Runtime datasets: `backend/data/final_datasets/*.csv`
 - Active ML resources: `backend/src/sitewise/ml/*.joblib`, `backend/src/sitewise/ml/frozen_pu_shap_background.json`, model metadata/feature files, `backend/ml_reference/glsm_shared/SHAP_Background_PU_64.csv`, and `MODEL_REGISTRY.json`
 - Optional WorldPop acquisition script and checksum manifest: `backend/scripts/data/fetch_worldpop_agesex.py`, `backend/local_data/pu_gap_recovery/manifests/download_manifest.csv`
@@ -30,11 +31,13 @@ git ls-files backend/baseline backend/data/final_datasets backend/src/sitewise/m
 
 ## B. Manually copied files
 
-No source file from another SiteWise installation is required for a clean checkout. The previously separate database baseline and reduced spatial installation resources are included at:
+No source file from another SiteWise installation is required for a clean checkout. The published installation resources are:
 
-- `backend/baseline/`
-- `data/spatial/install_reduced_spatial.sql`
-- `data/spatial/README.md`
+- `backend/baseline/` — legacy reduced-install baseline
+- `data/spatial/install_reduced_spatial.sql` — temporarily retained reduced demonstration installer
+- `data/spatial/README.md` — database package status, acquisition and installation guidance
+
+The large complete database package is not included in the GitHub checkout. Obtain it through an owner-approved separate distribution channel and place it in `data/spatial/` before using the full installer.
 
 If age-band population features are enabled, obtain the WorldPop raster files from the source named in `backend/src/sitewise/services/age_band_raster_service.py` and the checksum manifest named above. These are external data, not repository files. Their target directory is selected by `SITEWISE_AGE_RASTER_DIR` in `backend/.env`.
 
@@ -127,11 +130,18 @@ dart pub get
 
 The backend environment is isolated at `backend/.venv`. Node packages are local to `fyp_jaspr_web/tool/node_modules`. Neither directory is submitted.
 
-## F. Deferred database resources
+## F. Database installation resources
 
-The owner has deferred new database schema extraction and record extraction. No new schema dump, seed export or geographical subset was generated. The existing accepted baseline and reduced spatial data were reused from the reference submission.
+The complete database package is present in `data/spatial/`. It is large (approximately 17 GiB) and must be obtained through an owner-approved external distribution mechanism, not GitHub. It is not yet installable: `install.sql` is deliberately blocked until all extraction units finish. Do not describe it as a complete restoration. The legacy reduced procedure below remains temporarily available and is distinct from the full package. Do not apply both procedures to the same database.
 
-Fresh-install procedure:
+Future full-database procedure, after extraction is completed and `install.sql` is unblocked:
+
+```powershell
+psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f data\spatial\install.sql
+psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f data\spatial\verify_installation.sql
+```
+
+Current reduced demonstration procedure:
 
 ```powershell
 $files = Get-ChildItem backend\baseline\*.sql | Sort-Object Name
@@ -166,7 +176,9 @@ cd fyp_jaspr_web
 dart run jaspr_cli:jaspr build
 cd ..
 
-# Apply backend/baseline and data/spatial to a fresh database as shown in section F.
+# For the current reduced demonstration path, apply backend/baseline and
+# data/spatial/install_reduced_spatial.sql as shown in section F.
+# The full data/spatial/install.sql path remains blocked until extraction completes.
 
 .\verify-installation.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run-sitewise.ps1 -Port 8090

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_logic/shared_logic.dart';
-import '../../../../core/di/service_locator.dart';
+import '../../../core/di/service_locator.dart';
 import 'widgets/cq_ui_primitives.dart';
 import 'synthetic_session_host.dart';
 
