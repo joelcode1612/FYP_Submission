@@ -27,12 +27,13 @@ WITH expected(schema_name, table_name, expected_rows) AS (VALUES
   ('fyp','property_photos',24),
   ('fyp','property_enrichment_category',8),
   ('fyp','property_geospatial_features',8),
-  ('fyp','property_inference_features',8),
   ('demand_gen','subjects',8),
   ('demand_gen','features',8),
   ('sitewise_analytics','subject_features',8),
   ('fyp_features','property_population_spatial',16),
-  ('demand_gen','states',33)
+  ('demand_gen','states',33),
+  ('public','m2_instrument_versions',2),
+  ('public','m2_item_versions',33)
 )
 SELECT e.schema_name, e.table_name, e.expected_rows,
        CASE WHEN to_regclass(format('%I.%I', e.schema_name, e.table_name)) IS NULL
@@ -62,3 +63,4 @@ SELECT d.catalogue_id,
        EXISTS(SELECT 1 FROM sitewise_analytics.subject_features f JOIN fyp.property_subject_links l ON l.subject_id=f.subject_id
               JOIN fyp.rental_properties r ON r.id=l.property_id WHERE r.catalogue_id=d.catalogue_id) AS subject_features
 FROM demos d ORDER BY 1;
+

@@ -188,4 +188,4 @@ Scope assessment: the approved submission dataset excludes nine local-research /
 
 ## Database for teammates
 
-Default demonstration installation: `data/spatial/install.sql` applies `schema.sql` and the included `demo.sql` (8 authoritative demonstration properties, 229 records, 8.1 MB). It does not download the private extended package and does not require GitHub CLI. Admin Location Intelligence analysis is deferred; normal property verification, approval, rejection and publication remain available. The complete original database remains optional through `install_full.sql` and the private `FYP_Submission_Database` release.
+Default demonstration installation: `data/spatial/install.sql` applies `schema.sql` and the included `demo.sql` (8 authoritative demonstration properties, 256 records across 15 tables, 7.9 MB). It does not download the private extended package and does not require GitHub CLI. Admin Location Intelligence analysis is deferred; normal property verification, approval, rejection and publication remain available. The complete original database remains optional through `install_full.sql` and the private `FYP_Submission_Database` release.

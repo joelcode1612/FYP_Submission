@@ -2,7 +2,7 @@
 
 PostgreSQL 18, PostGIS 3.6.2, pgRouting 4.0.1 required.
 
-Status: **DEMO READY** - `install.sql` applies `schema.sql` plus the self-contained `demo.sql`. The separate full original database package remains incomplete and is installed only with `install_full.sql` after acquiring the private release.
+Status: **DEMO READY (restoration verified)** - `install.sql` applies `schema.sql` plus the self-contained `demo.sql`; an isolated `SiteWise_Demo` restoration passed integrity and feature-equivalence checks. The separate full original database package remains incomplete and is installed only with `install_full.sql` after acquiring the private release.
 
 Scope assessment: the approved submission dataset excludes nine local-research staging tables (fnb_a.graph, fyp_features.buildings_study, popfeat.feat, popfeat.pairs, public.open_buildings, public.planet_osm_line, public.planet_osm_nodes, public.planet_osm_ways, public.psense_edges_undir; 103,526,297 records). Two tables required by active network-feature code (fyp_features.walk_vertices, public.psense_edges; 13,385,786 records) remain pending extraction. This is not a complete replica of the original database and the full installer remains blocked.
 
@@ -38,4 +38,4 @@ The reduced installer previously installed 120,149 rows (~79 MB) for the eight K
 
 ## Database package distribution
 
-Default demonstration installation: `data/spatial/install.sql` applies `schema.sql` and the included `demo.sql` (8 authoritative demonstration properties, 229 records, 8.1 MB). It does not download the private extended package and does not require GitHub CLI. Admin Location Intelligence analysis is deferred; normal property verification, approval, rejection and publication remain available. The complete original database remains optional through `install_full.sql` and the private `FYP_Submission_Database` release. The optional extended package is incomplete and is available only to authorized recipients through https://github.com/joelcode1612/FYP_Submission_Database/releases/tag/sitewise-database-v1-preview.
+Default demonstration installation: `data/spatial/install.sql` applies `schema.sql` and the included `demo.sql` (8 authoritative demonstration properties, 256 records across 15 tables, 7.9 MB). It does not download the private extended package and does not require GitHub CLI. Admin Location Intelligence analysis is deferred; normal property verification, approval, rejection and publication remain available. The complete original database remains optional through `install_full.sql` and the private `FYP_Submission_Database` release. The optional extended package is incomplete and is available only to authorized recipients through https://github.com/joelcode1612/FYP_Submission_Database/releases/tag/sitewise-database-v1-preview.
