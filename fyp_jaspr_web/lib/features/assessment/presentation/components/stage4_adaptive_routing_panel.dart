@@ -66,9 +66,21 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
   Component build(BuildContext context) {
     final state = context.watch(stage4AdaptiveRoutingProvider);
     final notifier = context.read(stage4AdaptiveRoutingProvider.notifier);
+    // Binding is idempotent on the notifier, so both dashboard sections can
+    // call it from `build()` without starting a second read pass. The call is
+    // still deferred to a microtask because it writes provider state.
     if (state.binding != args) {
       Future.microtask(() => notifier.bind(args));
     }
+
+    // Section 2 owns the pool, disclosure, review queue and designs; Section 3
+    // owns the whole-pool policy, the EGD-CS draft and the Stage 5 contract.
+    // The split below is the single place that decides which error keys, busy
+    // flag and reading indicator each mount reports.
+    final isDesign = routingSection == Stage4RoutingSection.design;
+    final areaErrors = isDesign ? state.design.errors : state.policy.errors;
+    final areaBusy = isDesign ? state.design.busy : state.policy.busy;
+    final areaReading = isDesign ? state.design.reading : state.policy.reading;
 
     return section(
       classes: 'panel s4d-ar',
@@ -127,37 +139,84 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
             ),
           ]),
         ]),
-      if (state.loading && state.binding == null)
+      if (state.loading)
         loadingState(
           'Reading the Adaptive Routing preparation state…',
           mode: LoadingMode.inline,
           classes: 's4d-loading',
         ),
-      if (state.sourceErrors.isNotEmpty)
-        div(
-          classes: 's4d-ar__errors',
-          attributes: const {'role': 'alert'},
-          [
-            for (final entry in state.sourceErrors.entries)
-              p([
-                strong([Component.text('${_sourceLabel(entry.key)}: ')]),
-                Component.text(entry.value),
-              ]),
-          ],
-        ),
-      if (state.message != null)
-        p(
-          classes: state.actionFailed ? 'status-text error' : 'status-text success',
-          attributes: {'role': state.actionFailed ? 'alert' : 'status'},
-          [Component.text(state.message!)],
-        ),
-      if (state.busy != null)
-        loadingState(state.busy!, mode: LoadingMode.inline, classes: 's4d-loading'),
+      // **One always-present status region.**
+      //
+      // This used to be three independent `if (...)` siblings. Every owner
+      // action adds and removes one of them, which changes the length of this
+      // section's children list — and because the siblings are unkeyed, every
+      // element after the insertion point is treated as a different element and
+      // rebuilt. The practical effect was that pressing "Open for review"
+      // rebuilt the whole design section: the disclosure collapsed, the scroll
+      // position jumped and the rows lost focus, which is what looked like the
+      // screen resetting.
+      //
+      // Wrapping them in a single container keeps this section's child indices
+      // constant, so only the contents of this one small region ever change.
+      div(classes: 's4d-ar__live', [
+        // Only this section's own read failures. The other section reports its
+        // own, in its own mount, so one failed policy read no longer prints a
+        // red alert inside Section 2.
+        if (areaErrors.isNotEmpty)
+          div(
+            classes: 's4d-ar__errors',
+            attributes: const {'role': 'alert'},
+            [
+              for (final entry in areaErrors.entries)
+                p([
+                  strong([Component.text('${_sourceLabel(entry.key)}: ')]),
+                  Component.text(entry.value),
+                ]),
+            ],
+          ),
+        // A status message belongs to the section that produced it. Rendering it
+        // in both mounts printed an EGD-CS refusal inside the Adaptive Design
+        // section as well, which read as a failure of work it did not concern.
+        if (state.message != null &&
+            (state.messageArea == null ||
+                state.messageArea ==
+                    (isDesign
+                        ? Stage4RoutingArea.design
+                        : Stage4RoutingArea.policy)))
+          p(
+            classes: state.actionFailed
+                ? 'status-text error'
+                : 'status-text success',
+            attributes: {'role': state.actionFailed ? 'alert' : 'status'},
+            [Component.text(state.message!)],
+          ),
+        if (areaBusy != null)
+          loadingState(
+            areaBusy,
+            mode: LoadingMode.inline,
+            classes: 's4d-loading',
+          )
+        // A section-scope re-read is not an owner action. It keeps the content
+        // on screen and states that a refresh is in flight, rather than
+        // replacing verified content with a skeleton.
+        else if (areaReading && !state.loading)
+          loadingState(
+            'Refreshing this section…',
+            mode: LoadingMode.inline,
+            classes: 's4d-loading s4d-loading--quiet',
+          ),
+      ]),
       // Dashboard sections: the same provider state feeds both mounts, so the
       // split is presentation-only. The design section carries the preparation,
       // consent and review acts; the policy section carries the pattern
       // statuses, the EGD-CS policy acts and the Stage 5 contract read.
       if (routingSection == Stage4RoutingSection.design) ...[
+        // Each stage block carries its own key on its root element (see the
+        // `s4d-ar-*` keys in the builders below). They are siblings in one
+        // children list, so without keys any change in the length of a block
+        // above — a notice appearing, the review queue emptying — shifts every
+        // later block and recreates it, which resets every `<details>` inside it
+        // and made the cards appear to hide after an unrelated action.
         _preparation(state, notifier, questionsConfirmed),
         _execution(state, notifier),
         // The recovery the evaluator already recorded is part of the result
@@ -185,7 +244,7 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
     // Preparation scope only. Execution-scope codes and whole-pool routing
     // requirements belong to their own operations and are not listed here.
     final blockers = state.preparationBlockers;
-    return div(classes: 's4d-ar__stage', [
+    return div(key: const ValueKey('s4d-ar-preparation'), classes: 's4d-ar__stage', [
       h4([Component.text('1. Prepare the confirmed pool')]),
       if (input == null)
         p(classes: 'muted', [
@@ -265,9 +324,14 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
         button(
           classes: 'primary',
           attributes: _attrs(
-            disabled: !questionsConfirmed || state.busy != null,
+            // Refresh of Section 2 only. It re-reads the five sources this
+            // section displays and leaves Section 3 untouched. It stays enabled
+            // during a read because a second click joins the running pass
+            // rather than starting another one — disabling it would take focus
+            // away from the control the owner just used.
+            disabled: !questionsConfirmed || state.design.busy != null,
           ),
-          events: events(onClick: notifier.refresh),
+          events: events(onClick: notifier.refreshDesign),
           [Component.text('Refresh preparation')],
         ),
       ]),
@@ -292,7 +356,7 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
     // rendered — not merely disabled. The operations themselves are unchanged
     // and return the moment the server stops reporting current results.
     if (state.reuseExistingResults) {
-      return div(classes: 's4d-ar__stage', [
+      return div(key: const ValueKey('s4d-ar-execution-gate'), classes: 's4d-ar__stage', [
         h4([Component.text('2. Consent and execute')]),
         div(classes: 's4d-ar__reuse', [
           strong([Component.text('No execution consent is required')]),
@@ -339,7 +403,7 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
           ]),
       ]);
     }
-    return div(classes: 's4d-ar__stage', [
+    return div(key: const ValueKey('s4d-ar-execution'), classes: 's4d-ar__stage', [
       h4([Component.text('2. Consent and execute')]),
       // The state is always stated. A disabled control with no explanation is
       // what made a recorded consent look like it had withdrawn itself.
@@ -352,28 +416,39 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
           ),
         ])
       else ...[
+        // Four facts the owner actually needs to decide, not a technical dump.
+        // The provider, endpoint, call ceiling and serialized size stay in the
+        // exact disclosure below, where they belong: they are what an auditor
+        // checks, not what a decision turns on.
         div(classes: 's4d-ar__facts', [
-          _fact('Provider', '${manifest['provider'] ?? 'Not read'}'),
           _fact('Model', '${manifest['model'] ?? 'Not read'}'),
-          _fact('Endpoint', '${manifest['endpoint'] ?? 'Not read'}'),
           _fact(
             'Questions in scope',
             '${manifest['question_count'] ?? 0}',
           ),
-          _fact('Maximum calls', '${manifest['maximum_calls'] ?? 0}'),
           _fact(
-            'Serialized request',
-            '${preview['serialized_request_bytes'] ?? 0} bytes',
+            'Maximum calls',
+            '${manifest['maximum_calls'] ?? 0}',
+          ),
+          _fact(
+            'Provider',
+            '${manifest['provider'] ?? 'Not read'}',
           ),
         ]),
-        details([
-          summary([Component.text('Exact disclosure and manifest')]),
-          pre(classes: 's4d-ar__code', [
-            Component.text(
-              const JsonEncoder.withIndent('  ').convert(preview),
-            ),
-          ]),
-        ]),
+        details(
+          // Same reason as the EGD-CS disclosure: an open `<details>` keeps its
+          // state in the DOM, so it must not be re-created by a positional
+          // rebuild of its siblings.
+          key: const ValueKey('s4d-ar-execution-disclosure'),
+          [
+            summary([Component.text('Exact disclosure and manifest')]),
+            pre(classes: 's4d-ar__code', [
+              Component.text(
+                const JsonEncoder.withIndent('  ').convert(preview),
+              ),
+            ]),
+          ],
+        ),
         p(classes: 'muted', [
           Component.text(
             'Manifest SHA-256: ${preview['manifest_sha256'] ?? 'not read'}',
@@ -389,7 +464,7 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
             checked: state.consentAcknowledged,
             attributes: _attrs(
               type: 'checkbox',
-              disabled: state.busy != null ||
+              disabled: state.design.busy != null ||
                   preview['ready_for_consent'] != true ||
                   authorization != null,
               ariaLabel:
@@ -409,7 +484,7 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
         div(classes: 's4d-ar__actions', [
           button(
             attributes: _attrs(
-              disabled: state.busy != null || preview['ready_for_consent'] != true,
+              disabled: state.design.busy != null || preview['ready_for_consent'] != true,
             ),
             events: events(onClick: notifier.previewExecution),
             [Component.text('Re-read disclosure')],
@@ -417,7 +492,7 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
           button(
             classes: 'primary',
             attributes: _attrs(
-              disabled: state.busy != null ||
+              disabled: state.design.busy != null ||
                   !state.consentAcknowledged ||
                   preview['ready_for_consent'] != true ||
                   authorization != null,
@@ -455,7 +530,7 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
             ]),
             div(classes: 's4d-ar__actions', [
               button(
-                attributes: _attrs(disabled: state.busy != null),
+                attributes: _attrs(disabled: state.design.busy != null),
                 events: events(onClick: notifier.recoverAuthorization),
                 [Component.text('Recover recorded consent')],
               ),
@@ -480,7 +555,7 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
               checked: state.executeAcknowledged,
               attributes: _attrs(
                 type: 'checkbox',
-                disabled: state.busy != null || authorization == null,
+                disabled: state.design.busy != null || authorization == null,
                 ariaLabel:
                     'I approve executing the recorded Adaptive Routing consent',
               ),
@@ -499,7 +574,7 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
             button(
               classes: 'primary',
               attributes: _attrs(
-                disabled: state.busy != null ||
+                disabled: state.design.busy != null ||
                     !state.executeAcknowledged ||
                     authorization == null,
               ),
@@ -600,8 +675,12 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
       if (status == Stage4ExecutionStatus.reconciliationRequired)
         div(classes: 's4d-ar__actions', [
           button(
-            attributes: _attrs(disabled: state.busy != null),
-            events: events(onClick: notifier.refresh),
+            attributes: _attrs(disabled: state.design.busy != null),
+            // Re-reads the execution disclosure only — the one source that
+            // answers "what is the state of this dispatch now?". The whole
+            // section used to be reloaded for it, which also discarded the
+            // review queue the owner was working through.
+            events: events(onClick: notifier.recheckExecution),
             [Component.text('Re-check execution state')],
           ),
         ]),
@@ -671,7 +750,7 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
     Stage4AdaptiveRoutingNotifier notifier,
   ) {
     final rows = state.reviewCandidates;
-    return div(classes: 's4d-ar__stage', [
+    return div(key: const ValueKey('s4d-ar-review'), classes: 's4d-ar__stage', [
       h4([Component.text('3. Review routing dispositions')]),
       p(classes: 'muted', [
         Component.text(
@@ -688,10 +767,53 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
                 : 'No candidate is awaiting a decision.',
           ),
         ])
-      else
+      else ...[
+        // One click per batch act. Each row is still an individual owner
+        // decision with its own receipt — this only removes the need to click,
+        // wait, click, wait. Both controls are always present so the list shape
+        // never changes as rows are consumed; each disables itself once there is
+        // nothing left for it to do.
+        //
+        // They are separate buttons rather than one "do everything" control
+        // because reviewing a proposal and confirming an independent question
+        // are different owner acts with different consequences: the first opens
+        // a conditional rule for adoption, the second records that a question
+        // stands alone and is not routed.
+        div(classes: 's4d-ar__actions', [
+          button(
+            attributes: _attrs(
+              disabled:
+                  state.design.busy != null || state.pendingProposalCount < 2,
+            ),
+            events: events(onClick: notifier.reviewAllProposals),
+            [
+              Component.text(
+                state.pendingProposalCount > 1
+                    ? 'Open all ${state.pendingProposalCount} proposals for review'
+                    : 'Open all proposals for review',
+              ),
+            ],
+          ),
+          button(
+            attributes: _attrs(
+              disabled:
+                  state.design.busy != null ||
+                  state.pendingIndependentCount < 2,
+            ),
+            events: events(onClick: notifier.confirmAllIndependent),
+            [
+              Component.text(
+                state.pendingIndependentCount > 1
+                    ? 'Confirm all ${state.pendingIndependentCount} independent questions'
+                    : 'Confirm all independent questions',
+              ),
+            ],
+          ),
+        ]),
         div(classes: 's4d-ar__candidates', [
           for (final row in rows) _candidate(row, state, notifier),
         ]),
+      ],
       h4([Component.text('Recorded adaptive designs')]),
       // CP-F04: a supporting-details failure is not a completion failure. The
       // cards are the supporting evidence; the whole-pool policy is the
@@ -709,6 +831,9 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
           ]),
         ]),
       AdaptiveDesignCards(
+        // Keyed so the whole card list survives a shift in the siblings above
+        // it. The groups inside are keyed too; this is the outer guard.
+        key: const ValueKey('s4d-ar-design-cards'),
         designs: state.designs,
         note: null,
         onConfirmIndependent: (design) {
@@ -738,7 +863,11 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
       confirmedIndependent: state.confirmedIndependentCandidates,
     );
     final busy = state.busyCandidates.contains(rowId);
-    return div(classes: 's4d-ar__candidate', [
+    // Keyed by the row UUID. Without a key the rows are matched by position, so
+    // a row leaving the queue re-labels and rebuilds every row below it — which
+    // is the churn that made the list appear to reset. A stable key lets the
+    // renderer move the surviving rows instead of recreating them.
+    return div(key: ValueKey('s4d-ar-row-$rowId'), classes: 's4d-ar__candidate', [
       div(classes: 's4d-ar__candidate-head', [
         strong([Component.text('${row['question_id'] ?? 'Unknown question'}')]),
         _badge('${row['status'] ?? 'UNKNOWN'}', _statusTone('${row['status']}')),
@@ -760,7 +889,13 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
             // cannot be confused with a sibling row's control.
             key: ValueKey('s4d-ar-action-$rowId'),
             classes: action == 'review' ? '' : 'primary',
-            attributes: _attrs(disabled: busy || state.busy != null),
+            // Only *this* row's own decision disables its control. The previous
+            // condition also included the area-wide busy flag, so starting one
+            // row greyed out every other row and a second click was impossible
+            // until the first request and its read had both finished. Rows are
+            // independent owner decisions; the queue serialises them in the
+            // notifier, so the interface does not have to.
+            attributes: _attrs(disabled: busy),
             events: events(
               onClick: switch (action) {
                 'review' => () => notifier.reviewCandidate(rowId),
@@ -842,7 +977,7 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
     if (!view.isDisclosure) {
       // "Not required" and "not evaluated" are ordinary states. Rendering them
       // as a section would imply a problem where the backend reports none.
-      return div(classes: 's4d-ar__stage', [
+      return div(key: const ValueKey('s4d-ar-recovery-gate'), classes: 's4d-ar__stage', [
         p(classes: 'muted', [
           Component.text(
             view.state == AdaptiveRecoveryState.notRequired
@@ -859,6 +994,14 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
     return AdaptiveRecoveryDisclosure(view: view);
   }
 
+  /// Section 3 — the EGD-CS execution policy.
+  ///
+  /// Simplified to one ordered chain with one control per step:
+  /// review the exact catalogue → prepare the exact manifest → adopt it. The
+  /// pattern rows above state the evidence; they are not a fourth act.
+  ///
+  /// Every control here reads **this section's** busy flag, so a routing
+  /// decision in Section 2 cannot disable the policy chain and vice versa.
   Component _egdPolicy(
     Stage4AdaptiveRoutingState state,
     Stage4AdaptiveRoutingNotifier notifier,
@@ -866,7 +1009,11 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
     final draft = state.policyDraft;
     final prepared = state.preparedPolicy;
     final policy = (draft?['policy'] as Map?) ?? const {};
-    return div(classes: 's4d-ar__stage', [
+    // An owner action in this section, not a read. A read of the policy and
+    // contract cannot change the draft, so it must not disable a decision the
+    // owner is making about that draft.
+    final busy = state.policy.busy != null;
+    return div(key: const ValueKey('s4d-ar-policy'), classes: 's4d-ar__stage', [
       // The reference states the adopted verdict as a single blue line and lets
       // the pattern rows carry the detail. The heading that used to sit here
       // repeated the section eyebrow directly above it.
@@ -877,17 +1024,35 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
       _patternStatus(state, prepared),
       p(classes: 'muted', [
         Component.text(
-          'This scientific review is separate from routing adoption. It is shown '
-          'only when the whole confirmed pool has one current disposition per question.',
+          state.wholePoolReady
+              ? 'This scientific review is separate from routing adoption. '
+                    'Review the exact catalogue, prepare the exact manifest, '
+                    'then adopt it — three separate owner acts.'
+              : 'This scientific review is separate from routing adoption. It is '
+                    'shown only when the whole confirmed pool has one current '
+                    'disposition per question.',
         ),
       ]),
       div(classes: 's4d-ar__actions', [
         button(
-          attributes: _attrs(
-            disabled: !state.wholePoolReady || state.busy != null,
-          ),
+          classes: draft == null ? 'primary' : '',
+          attributes: _attrs(disabled: !state.wholePoolReady || busy),
           events: events(onClick: notifier.previewPolicy),
-          [Component.text('Review exact evidence catalogue')],
+          [
+            Component.text(
+              draft == null
+                  ? 'Review exact evidence catalogue'
+                  : 'Re-read exact evidence catalogue',
+            ),
+          ],
+        ),
+        // Reading the policy and the contract is a plain refresh. It used to be
+        // possible only by leaving the stage, which discarded the prepared
+        // manifest with it.
+        button(
+          attributes: _attrs(disabled: busy),
+          events: events(onClick: notifier.refreshPolicy),
+          [Component.text('Refresh policy state')],
         ),
       ]),
       if (draft != null) ...[
@@ -897,18 +1062,26 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
           _fact('Catalogue', '${policy['catalogue_id'] ?? 'Not recorded'}'),
           _fact('Manifest digest', '${draft['manifest_digest'] ?? 'Not recorded'}'),
         ]),
-        details([
-          summary([Component.text('Exact EGD-CS policy')]),
-          pre(classes: 's4d-ar__code', [
-            Component.text(const JsonEncoder.withIndent('  ').convert(draft)),
-          ]),
-        ]),
+        details(
+          // Keyed: `open` is browser-held DOM state, not a value this build
+          // writes. A re-created `<details>` therefore comes back collapsed, so
+          // this element must survive every rebuild. Without the key it is
+          // matched by position, and the blocks above it (the adopted notice,
+          // the pattern rows) change length as the workflow advances.
+          key: const ValueKey('s4d-ar-policy-disclosure'),
+          [
+            summary([Component.text('Exact EGD-CS policy')]),
+            pre(classes: 's4d-ar__code', [
+              Component.text(const JsonEncoder.withIndent('  ').convert(draft)),
+            ]),
+          ],
+        ),
         label(classes: 's4d-ar__check', [
           input(
             checked: state.policyAcknowledged,
             attributes: _attrs(
               type: 'checkbox',
-              disabled: state.busy != null,
+              disabled: busy,
               ariaLabel:
                   'I have reviewed the exact EGD-CS evidence catalogue',
             ),
@@ -922,16 +1095,17 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
             'I have reviewed the exact mappings and item obligations for this policy.',
           ),
         ]),
-        div(classes: 's4d-ar__actions', [
-          button(
-            classes: 'primary',
-            attributes: _attrs(
-              disabled: !state.policyAcknowledged || state.busy != null,
+        if (prepared == null)
+          div(classes: 's4d-ar__actions', [
+            button(
+              classes: 'primary',
+              attributes: _attrs(
+                disabled: !state.policyAcknowledged || busy,
+              ),
+              events: events(onClick: notifier.preparePolicy),
+              [Component.text('Prepare execution policy')],
             ),
-            events: events(onClick: notifier.preparePolicy),
-            [Component.text('Prepare execution policy')],
-          ),
-        ]),
+          ]),
       ],
       if (prepared != null) ...[
         div(classes: 's4d-ar__grant', [
@@ -948,7 +1122,7 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
           button(
             classes: 'primary',
             attributes: _attrs(
-              disabled: !state.policyAcknowledged || state.busy != null,
+              disabled: !state.policyAcknowledged || busy,
             ),
             events: events(onClick: notifier.adoptPolicy),
             [Component.text('Adopt execution policy')],
@@ -967,7 +1141,7 @@ class Stage4AdaptiveRoutingPanel extends StatelessComponent {
     final adoptedPolicyStale =
         contractError != null &&
         contractError.contains('AR_EGD_ADOPTED_POLICY_BINDING_INVALID');
-    return div(classes: 's4d-ar__stage', [
+    return div(key: const ValueKey('s4d-ar-contract'), classes: 's4d-ar__stage', [
       h4([Component.text('5. Stage 5 execution contract')]),
       // A stale adopted manifest is the one contract refusal the owner can act
       // on themselves: the draft derivation does not depend on the adopted

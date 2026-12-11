@@ -254,7 +254,7 @@ def call_binding(source, provenance, authority, model, objective_id=None, *,
     return call
 
 
-def prepare(engine, *, actor_id, assessment_id, objective_ids, quantity=5, model=None, question_counts=None, request_purposes=None, output_token_limit=4000, recovery_acknowledgement=None, recovery_of_campaign_id=None):
+def prepare(engine, *, actor_id, assessment_id, objective_ids, quantity=5, model=None, question_counts=None, request_purposes=None, output_token_limit=4000, recovery_of_campaign_id=None):
     """Read-only manifest. Missing stimulus holds only its own objective."""
     from sitewise.services.qg_v7_generation import _authority, ALLOWED_MODELS
     model = model or default_qg_model()
@@ -292,10 +292,6 @@ def prepare(engine, *, actor_id, assessment_id, objective_ids, quantity=5, model
             rebind_requests, slot_ordinals_from_scope)
         requests=rebind_requests(requests,
             slot_ordinals_from_scope(current.get('generation_scope')))
-    inherited_acknowledgement=False
-    prior=None
-    expected_unknown=[]
-    blocking_unknown=list(current.get('blocking_unknown_authorization_ids') or [])
     in_flight=list(current.get('pending_authorization_ids') or [])
     # CP11: an attempt interrupted between ``issue()`` and ``qg_attempt.reserve()``
     # leaves an authorization with no run and no consumption. It is recoverable,
@@ -304,85 +300,26 @@ def prepare(engine, *, actor_id, assessment_id, objective_ids, quantity=5, model
     # authorization. It is reported below so the owner is told what will be
     # reused; it is never added to ``in_flight``.
     interrupted=list(current.get('interrupted_authorization_ids') or [])
-    if recovery_acknowledgement is None:
-        # Inherit the previous decision only while it still has capacity. Once a
-        # recovery envelope is fully spent, inheriting it would truncate a later
-        # campaign's slot list to zero and present it as "nothing executable" —
-        # the same dead end this repair exists to remove, reached by a different
-        # route. A later campaign is a new authorization; the spent decision
-        # stays on the record and keeps counting in the dispatch accounting.
-        candidate=current.get('active_recovery_acknowledgement')
-        if candidate is not None:
-            spent=int(current['dispatch_accounting']['reserved_dispatches'])
-            limit=candidate.get('cumulative_dispatch_ceiling')
-            if isinstance(limit,int) and not isinstance(limit,bool) and limit-spent>0:
-                recovery_acknowledgement=candidate
-                inherited_acknowledgement=True
-    # A dispatch that is still in flight cannot be abandoned: it may yet land, and
-    # authorizing a second one for the same slot is the double payment this guard
-    # exists to prevent. Only a *terminal* unknown outcome may be acknowledged, so
-    # the hold stays unconditional while anything is pending.
+    # The hold is a plain state read now. An unresolved attempt is released by
+    # the owner's acknowledgement, recorded by
+    # ``qg_recovery_acknowledgement.record`` against the exact dispatches it
+    # names — not by a parameter of this call. That is what separates "decide
+    # what happens to the attempt that never reported" from "authorize another
+    # paid call", which used to be one indivisible act.
     #
-    # An inherited acknowledgement may not release a hold either. It was a
-    # decision about an earlier set of dispatches, so letting it answer a new
-    # unknown outcome would turn one decision into a standing permission.
-    if in_flight or (current['unresolved']
-                     and (recovery_acknowledgement is None
-                          or inherited_acknowledgement)):
+    # A dispatch still in flight cannot be acknowledged or worked around: it may
+    # yet land, and authorizing a second one for the same slot is the double
+    # payment this guard exists to prevent.
+    if in_flight or current['unresolved']:
         raise WorkflowHeld('QG_EXECUTION_UNRESOLVED_CHECK_STATUS')
-    if recovery_acknowledgement is not None:
-        prior=current
-        expected_unknown=blocking_unknown
-        ack=dict(recovery_acknowledgement)
-        if not inherited_acknowledgement:
-            # The owner supplies the decision and its scope; the server supplies
-            # the entities the decision binds to. A caller that names a different
-            # assessment/confirmation/context is refused rather than silently
-            # corrected, so an acknowledgement can never be re-pointed at another
-            # workflow.
-            for key,expected in (('owner_user_id',str(actor_id)),
-                                 ('assessment_id',str(assessment_id)),
-                                 ('confirmation_id',str(_provenance['confirmation_id'])),
-                                 ('context_id',str(_provenance['context_id'])),
-                                 ('revision',_provenance['revision'])):
-                if ack.get(key) is not None and ack.get(key)!=expected:
-                    raise WorkflowHeld('QG_RECOVERY_ACK_BINDING_MISMATCH',
-                                       detail={'field':key,'expected':expected,
-                                               'supplied':str(ack.get(key))})
-                ack[key]=expected
-            if ack.get('decision')!='ABANDON_UNAVAILABLE_OUTPUTS_KEEP_CONSUMED_AUTHORITY':
-                raise WorkflowHeld('QG_RECOVERY_ACK_DECISION_INVALID',
-                                   detail={'supplied':str(ack.get('decision')),
-                                           'expected':('ABANDON_UNAVAILABLE_OUTPUTS'
-                                                       '_KEEP_CONSUMED_AUTHORITY')})
-            if not expected_unknown:
-                # Nothing terminal and unknown is outstanding, so there is nothing
-                # this decision could release. Refusing keeps the acknowledgement
-                # a description of a real condition rather than a reusable token.
-                raise WorkflowHeld('QG_RECOVERY_ACKNOWLEDGEMENT_NOT_APPLICABLE',
-                                   detail={'expected_unknown':0})
-            # The decision is "these unavailable outputs are abandoned". It is one
-            # decision about the campaign, not a per-slot menu, so it must name
-            # exactly the dispatches still blocking: naming more would claim
-            # authority over dispatches this workflow does not own, naming fewer
-            # would leave the workflow held after a supposedly complete ack.
-            ids=sorted({str(i) for i in (ack.get('authorization_ids') or [])})
-            if ids!=expected_unknown:
-                # Named separately from the binding check because the two have
-                # different remedies: a binding mismatch means the decision was
-                # aimed at another workflow, a scope mismatch means it was aimed
-                # at the right workflow but a stale set of dispatches. Reporting
-                # both as BINDING_MISMATCH sent the owner hunting the wrong fault.
-                raise WorkflowHeld('QG_RECOVERY_ACK_SCOPE_MISMATCH', detail={
-                    'expected_count':len(expected_unknown),
-                    'supplied_count':len(ids),
-                    'missing':[i for i in expected_unknown if i not in ids],
-                    'unexpected':[i for i in ids if i not in expected_unknown]})
-            ack['authorization_ids']=expected_unknown
-        recovery_acknowledgement=ack
-        remaining=None
-    else:
-        remaining=None
+    # A manual retry runs in the next round whose slot the original envelope
+    # still holds unused. Planning it at round 0 asked for authority the failed
+    # campaign had already consumed, which is why a retry always presented a
+    # second disclosure for a scope the owner had approved once.
+    dispatch_round=0
+    if recovery_of_campaign_id:
+        from sitewise.services.qg_generation_scope import next_dispatch_round
+        dispatch_round=next_dispatch_round(current.get('generation_scope'))
     calls=[];request_details=[];backup_calls=[]
     # Ordinal within (objective, purpose): the third part of a slot descriptor,
     # and the reason two requests for the same purpose in the same round are
@@ -407,10 +344,13 @@ def prepare(engine, *, actor_id, assessment_id, objective_ids, quantity=5, model
             authority=_authority(conn,assessment_id=assessment_id,confirmation_id=p['confirmation_id'],
                                  revision=p['revision'],objective_id=info['objective_id'],
                                  restored_decisions=p.get('restored_decisions'))
-            # One slot per round the envelope authorizes. Round 0 is the request
-            # the owner pressed for; rounds 1..N are the recovery capacity, each
-            # granted now and consumed only if a shortfall actually needs it.
-            for round_index in range(0, 1 + MAX_RECOVERY_ROUNDS):
+            # One slot per round the envelope authorizes, starting at the round
+            # this plan will actually dispatch in. Round 0 is the request the
+            # owner pressed for; later rounds are recovery capacity, each granted
+            # up front and consumed only if a shortfall needs it. A retry starts
+            # at its own round, so the slots it discloses are the slots it can
+            # consume — not round 0's, which the failed campaign already spent.
+            for round_index in range(dispatch_round, 1 + MAX_RECOVERY_ROUNDS):
                 calls.append(call_binding(source,p,authority,model,
                     round_index=round_index,purpose=info['purpose'],ordinal=ordinal))
                 if backup_model:
@@ -430,87 +370,28 @@ def prepare(engine, *, actor_id, assessment_id, objective_ids, quantity=5, model
         from sitewise.services.qg_generation_scope import assert_plan_matches_scope
         assert_plan_matches_scope(current.get('generation_scope'),
             request_details, recovery_of_campaign_id)
-    if recovery_acknowledgement is not None:
-        reserved=int(prior['dispatch_accounting']['reserved_dispatches'])
-        # Two legitimate scopes exist: a continuation of the same campaign names
-        # the full original envelope; a targeted follow-up names the prior
-        # cumulative history plus its new targeted envelope. Both are derived
-        # from this plan, never from a free number supplied by the caller.
-        same_campaign_envelope=len(calls)
-        targeted_envelope=reserved+len(calls)
-        ceiling=recovery_acknowledgement.get('cumulative_dispatch_ceiling')
-        if inherited_acknowledgement:
-            # An inherited decision was made about an earlier plan, so its ceiling
-            # is that plan's envelope and can never equal one derived here. The
-            # two rules then contradict each other and every later campaign on the
-            # assessment died with QG_RECOVERY_ACK_CEILING_MISMATCH — measured on
-            # fa3f8b7b-92df-45bb-9a38-e58e0764e40b, where the first recovery
-            # succeeded and the next campaign could not be prepared at all.
-            # The ceiling exists to stop a *caller-supplied* number over-reaching;
-            # an inherited one is server-derived, so it is re-derived for this plan
-            # instead of being validated against it. Capacity was already checked
-            # before inheriting, and the granted slot count is still exactly the
-            # rows ``grant`` inserts, so this widens bookkeeping, not authority.
-            ceiling=targeted_envelope
-            recovery_acknowledgement=dict(recovery_acknowledgement,
-                                          cumulative_dispatch_ceiling=ceiling)
-        if ceiling is None:
-            # A preview cannot know the plan length before the plan is computed,
-            # so requiring the ceiling as an input made the recovery path
-            # unreachable: the only way to learn the number was the call that
-            # refused without it. It is therefore derived here and disclosed in
-            # the manifest the owner then grants. Prior dispatches are already
-            # spent and are not refunded, so the new envelope sits on top of
-            # them — that is what "keep consumed authority" means. The granted
-            # slot count is still exactly the rows ``grant`` inserts, so this
-            # widens bookkeeping, not authority.
-            ceiling=targeted_envelope
-            recovery_acknowledgement=dict(recovery_acknowledgement,
-                                          cumulative_dispatch_ceiling=ceiling)
-        # ``quantity`` is a count of *questions*; ``request_details`` is one entry
-        # per (objective, purpose) *request*. Comparing them was a unit error, and
-        # it refused every recovery whose question count exceeded its objective
-        # count — the ordinary case, because a plan asks several questions per
-        # objective. A six-objective recovery for ten questions therefore failed
-        # with BINDING_MISMATCH while carrying a perfectly correct acknowledgement.
-        # The ceiling alone bounds this plan, and it is derived from the plan, so
-        # no over-reach is possible without it.
-        if (not isinstance(ceiling,int) or isinstance(ceiling,bool)
-                or ceiling not in (same_campaign_envelope,targeted_envelope)):
-            raise WorkflowHeld('QG_RECOVERY_ACK_CEILING_MISMATCH', detail={
-                'supplied':str(ceiling),
-                'allowed':[same_campaign_envelope,targeted_envelope]})
-        remaining=max(0,ceiling-reserved)
-        calls=sorted(calls,key=lambda call:call['round'])[:remaining]
-        if backup_calls:
-            # The backup list is built in lockstep with ``calls``, so it has to be
-            # cut to the same surviving slots. A backup kept for a dropped primary
-            # slot could never be authorized (its partner never dispatches under
-            # that plan), but it would still be disclosed and counted in the
-            # ceiling, which overstates the plan the owner approved.
-            kept={(c['round'],c['ordinal'],c['objective_id'],c['purpose'])
-                  for c in calls}
-            backup_calls=[b for b in backup_calls
-                          if (b['round'],b['ordinal'],b['objective_id'],b['purpose']) in kept]
+    # A retry that starts later than round 0 contains fewer slots than the
+    # round-0 envelope formula assumes, so its ceilings are derived from the
+    # slots this plan actually holds (below). Left at the formula, the manifest
+    # would advertise provider calls that no consent row authorizes.
     eligible=list(dict.fromkeys(info['objective_id'] for _,_,info in requests))
     concurrency=max(1,min(10,len(request_details)))
     limits={**envelope_limits(initial_calls=len(request_details),
                               output_token_limit=output_token_limit,
                               backup_calls=len(backup_calls)),
             'maximum_concurrency':concurrency}
-    if remaining is not None:
+    if dispatch_round:
         limits.update(maximum_provider_calls=len(calls)+len(backup_calls),
                       maximum_primary_calls=len(calls),
                       maximum_backup_calls=len(backup_calls),
                       maximum_total_tokens=(len(calls)+len(backup_calls))*output_token_limit)
-    rounds=[{'round':0,'label':'Initial','provider_calls':len(request_details),
-             'questions_requested':quantity,
-             'question_capacity':'UP_TO_ONE_PER_CALL'}]
-    for round_index in range(1, 1 + MAX_RECOVERY_ROUNDS):
-        rounds.append({'round':round_index,'label':f'Recovery {round_index}',
-                       'provider_calls':len(request_details),
-                       'questions_requested':'UP_TO_REMAINING',
-                       'question_capacity':'UP_TO_ONE_PER_CALL'})
+    rounds=[]
+    for round_index in range(dispatch_round, 1 + MAX_RECOVERY_ROUNDS):
+        rounds.append({'round':round_index,
+             'label':'Initial' if round_index==0 else f'Recovery {round_index}',
+             'provider_calls':len(request_details),
+             'questions_requested':quantity if round_index==0 else 'UP_TO_REMAINING',
+             'question_capacity':'UP_TO_ONE_PER_CALL'})
     manifest = {'contract_version':CONTRACT,'owner_user_id':str(actor_id),
         'assessment_id':str(assessment_id),'calls':calls,'held':held,
         'data_shared':DATA_SHARED,'entire_context_packet':False,
@@ -544,10 +425,11 @@ def prepare(engine, *, actor_id, assessment_id, objective_ids, quantity=5, model
         # may use are the same set rather than an implied one.
         'authorized_models':[model]+([backup_model] if backup_model else []),
         'backup_calls':backup_calls,'maximum_backup_calls':len(backup_calls)}
-    if recovery_acknowledgement is not None:
-        manifest['recovery_acknowledgement']=recovery_acknowledgement
-        manifest['cumulative_dispatch_ceiling']=recovery_acknowledgement['cumulative_dispatch_ceiling']
-        manifest['prior_reserved_dispatches']=recovery_acknowledgement['cumulative_dispatch_ceiling']-remaining
+    # Which round this plan dispatches in. A retry that the original envelope
+    # still covers reports the later round whose slot it will consume, so the
+    # surface can say "covered by your existing authorization" truthfully rather
+    # than presenting a second disclosure for authority already granted.
+    manifest['dispatch_round']=dispatch_round
     # CP20 (owner-approved 2026-12-09): report how many of the planned calls are
     # already covered by a valid, unused, exactly-bound consent slot. This is a
     # read-only count using the SAME predicate ``issue()`` resolves with, so the
@@ -595,13 +477,12 @@ def prepare(engine, *, actor_id, assessment_id, objective_ids, quantity=5, model
 
 
 def grant(engine, *, actor_id, assessment_id, objective_ids, quantity, model,
-          manifest_sha256, granted, request_id, question_counts=None, request_purposes=None, output_token_limit=4000, recovery_acknowledgement=None, recovery_of_campaign_id=None):
+          manifest_sha256, granted, request_id, question_counts=None, request_purposes=None, output_token_limit=4000, recovery_of_campaign_id=None):
     """Persist only an explicit consent to the exact current manifest."""
     if granted is not True:
         return {'granted':False,'consent_ids':[]}
     preview = prepare(engine,actor_id=actor_id,assessment_id=assessment_id,
-                      objective_ids=objective_ids,quantity=quantity,model=model,question_counts=question_counts,request_purposes=request_purposes,output_token_limit=output_token_limit,recovery_acknowledgement=recovery_acknowledgement,recovery_of_campaign_id=recovery_of_campaign_id)
-    recovery_acknowledgement=preview['manifest'].get('recovery_acknowledgement')
+                      objective_ids=objective_ids,quantity=quantity,model=model,question_counts=question_counts,request_purposes=request_purposes,output_token_limit=output_token_limit,recovery_of_campaign_id=recovery_of_campaign_id)
     if preview['manifest_sha256'] != manifest_sha256:
         raise WorkflowHeld('QG_V7_CONSENT_MANIFEST_CHANGED')
     if not preview['manifest']['calls']:
@@ -632,8 +513,6 @@ def grant(engine, *, actor_id, assessment_id, objective_ids, quantity, model,
                    'recovery_round':call['round'] > 0,
                    'maximum_recovery_rounds':MAX_RECOVERY_ROUNDS,
                    'call':call}
-            if recovery_acknowledgement is not None:
-                block['recovery_acknowledgement']=recovery_acknowledgement
             block['consent_digest']=ai_processing_consent.consent_digest(block)
             restored_column = ',restored_decision_id' if call.get('restored_decision_id') else ''
             restored_value = ',:restored' if restored_column else ''

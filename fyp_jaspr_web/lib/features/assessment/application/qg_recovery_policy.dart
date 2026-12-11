@@ -1,11 +1,24 @@
 /// Recovery-surface policy for the Stage 4 question-generation panel.
 ///
-/// CP-B08B/CP-B08C: the panel must expose exactly one recovery popup and
-/// exactly one retry operation. Those decisions used to be ad-hoc fields and
-/// branches inside the widget, which made them impossible to exercise without a
-/// browser and let a second surface drift in unnoticed (the legacy
-/// `_generationPanel` card). They now live here as pure functions and one small
-/// state object, so every recovery scenario is directly testable.
+/// CP-B08B/CP-B08C: the panel must expose exactly one recovery operation. Those
+/// decisions used to be ad-hoc fields and branches inside the widget, which made
+/// them impossible to exercise without a browser and let a second surface drift
+/// in unnoticed (the legacy `_generationPanel` card). They now live here as pure
+/// functions, so every recovery scenario is directly testable.
+///
+/// What changed and why
+/// --------------------
+/// The recovery surface used to be a modal that opened itself, and the decision
+/// about an attempt whose provider outcome never arrived could only be recorded
+/// by granting a replacement dispatch. That coupling meant "the hold is gone"
+/// and "another paid call is authorized" were the same act, so an owner who
+/// merely wanted to clear the hold had to consent to a provider call to say so.
+///
+/// The acknowledgement is now its own operation with its own endpoint, and the
+/// surface that offers it is inline: one status line and one contextual action,
+/// inside the panel that owns the counts. Nothing opens itself, nothing blocks
+/// the page, and a reload cannot re-present a decision the owner already made —
+/// because the decision is server state, not a dialog that was dismissed.
 library;
 
 import '../data/qg_generation_api.dart';
@@ -38,59 +51,6 @@ int qgRecoveryEligibleQuantity({
   return report.remaining < ids.length ? report.remaining : ids.length;
 }
 
-/// The identity of one finished campaign outcome.
-///
-/// The popup is offered once per identity. Everything that changes what the
-/// owner is being asked to authorise belongs in the identity: the campaign, the
-/// counts, the outcome, the recovery rounds and the failure mix. A different
-/// campaign is a different decision and must be shown on its own merits; the
-/// same campaign re-read after a rebuild must not reopen an answered notice.
-///
-/// An unconfirmed dispatch is its own decision, identified by the exact set of
-/// ids the server named, because the owner is being asked about authority that
-/// may already have been spent rather than about work that did not happen.
-String qgRecoveryOutcomeIdentity({
-  List<String> blockingUnknownDispatchIds = const [],
-  String campaignId = '',
-  QgRecoveryReport? report,
-}) {
-  if (blockingUnknownDispatchIds.isNotEmpty) {
-    return 'unconfirmed|${blockingUnknownDispatchIds.join(',')}';
-  }
-  if (report == null) return '';
-  final categories = report.failureCategories.entries
-      .map((entry) => '${entry.key}=${entry.value}')
-      .join(',');
-  return [
-    campaignId,
-    '${report.requested}',
-    '${report.persisted}',
-    '${report.remaining}',
-    report.outcome,
-    '${report.recoveryRoundsUsed}',
-    '${report.maximumRecoveryRounds}',
-    categories,
-  ].join('|');
-}
-
-/// Whether this state warrants a recovery popup at all.
-///
-/// A hold on an unconfirmed dispatch is not a shortfall — nothing can be retried
-/// until the owner answers it — so it opens on its own rather than waiting to be
-/// found. A shortfall opens only when the server says at least one remaining
-/// slot is eligible and no other operation owns the surface.
-bool shouldAutoOpenQgRecovery({
-  required bool hasBlockingUnknownDispatches,
-  required bool canStartRecovery,
-  QgRecoveryReport? report,
-  int eligible = 0,
-}) {
-  if (hasBlockingUnknownDispatches) return true;
-  if (report == null || report.remaining <= 0) return false;
-  if (eligible <= 0) return false;
-  return canStartRecovery;
-}
-
 /// The retry control's label, or `null` when no retry can honestly be offered.
 ///
 /// "Retry 0" is not an action. When nothing is eligible the surface must explain
@@ -105,90 +65,111 @@ String? qgRetryActionLabel(int eligible, {bool scopeBacked = true}) =>
           'question${eligible == 1 ? '' : 's'}'
     : null;
 
-/// The sentence that tells the owner what a retry would and would not touch.
+/// What the single recovery control does.
 ///
-/// Saved questions are never at risk from a targeted retry, and the sentence
-/// must not promise a retry that cannot happen.
-String qgRecoverySavedSentence({
-  required int eligible,
-  required int generated,
-}) {
-  if (eligible <= 0) {
-    return generated == 0
-        ? 'No generated questions are saved, and no remaining question is '
-              'currently eligible for retry.'
-        : 'Your $generated saved question${generated == 1 ? '' : 's'} will be '
-              'preserved. No remaining question is currently eligible for '
-              'retry.';
-  }
-  if (generated == 0) {
-    return 'No generated questions are saved. Retrying will only target the '
-        'remaining eligible questions.';
-  }
-  return 'Your $generated saved question${generated == 1 ? '' : 's'} will be '
-      'preserved. Retrying will only target the remaining eligible '
-      'question${eligible == 1 ? '' : 's'}.';
+/// Two acts are deliberately distinct: acknowledging an attempt whose outcome
+/// can never be known, and asking for another question. They are different
+/// decisions with different consequences — one costs nothing and releases a
+/// hold, the other spends budget — so they are never merged into one button
+/// again.
+enum QgRecoveryAction {
+  /// Record the owner's decision about unresolved attempts. No dispatch.
+  acknowledge,
+
+  /// Retry the eligible missing slots.
+  retry,
+
+  /// Nothing can be dispatched from here; re-read the server state.
+  recheck,
 }
 
-/// The single authority over whether the recovery popup is open.
+/// The inline recovery status and its one action.
+final class QgRecoverySurface {
+  const QgRecoverySurface({
+    required this.title,
+    required this.detail,
+    required this.actionLabel,
+    required this.action,
+    required this.blocking,
+    this.eligible = 0,
+  });
+
+  final String title;
+  final String detail;
+  final String actionLabel;
+  final QgRecoveryAction action;
+
+  /// Whether the surface is about an unresolved provider outcome rather than a
+  /// shortfall. It changes the wording, never the layout.
+  final bool blocking;
+
+  final int eligible;
+}
+
+/// Decides whether the inline recovery status is shown, and what its one action
+/// is.
 ///
-/// Two independent facts decide it: whether this state deserves a popup at all,
-/// and whether this exact outcome was already answered. Keeping both in one
-/// object is what makes "one popup, shown once per outcome" a property that can
-/// be asserted instead of hoped for. A widget holds one of these; nothing else
-/// may track the same state.
-final class QgRecoveryPopupGate {
-  String? _handledIdentity;
-  bool _open = false;
-
-  bool get isOpen => _open;
-  String? get handledIdentity => _handledIdentity;
-
-  /// Offers the popup for [identity] if it is warranted and not yet answered.
-  ///
-  /// Returns true only when this call is the one that opened it, so the caller
-  /// can schedule exactly one state update. A second render of the same outcome
-  /// returns false and changes nothing.
-  bool offer({
-    required String identity,
-    required bool hasBlockingUnknownDispatches,
-    required bool canStartRecovery,
-    QgRecoveryReport? report,
-    required int eligible,
-  }) {
-    if (_open) return false;
-    if (!shouldAutoOpenQgRecovery(
-      hasBlockingUnknownDispatches: hasBlockingUnknownDispatches,
-      canStartRecovery: canStartRecovery,
-      report: report,
+/// Returns `null` when another surface owns the interaction — a running
+/// dispatch, a busy consent grant, or a disclosure the owner is reading. Drawing
+/// a recovery action underneath a modal disclosure would offer a second decision
+/// about the same campaign.
+///
+/// The order is the order the owner can act in: an unresolved outcome holds the
+/// whole workflow, so it is stated before any shortfall, and it is released
+/// before anything is dispatched again.
+QgRecoverySurface? qgRecoverySurface({
+  required bool hasBlockingUnknownDispatches,
+  required int blockingCount,
+  required int requested,
+  required int persisted,
+  required int remaining,
+  required int eligible,
+  required bool scopeBacked,
+  required bool busy,
+  required bool consentOpen,
+}) {
+  if (busy || consentOpen) return null;
+  if (hasBlockingUnknownDispatches && blockingCount > 0) {
+    final attempts = blockingCount == 1
+        ? '1 attempt'
+        : '$blockingCount attempts';
+    return QgRecoverySurface(
+      title: 'An earlier request was not confirmed',
+      detail:
+          '$attempts ended without a confirmed outcome. The provider may have '
+          'produced — and charged for — a response that never reached us, so '
+          'the output cannot be claimed and the budget it used is not '
+          'refunded. Acknowledging records that decision: nothing is sent, '
+          'every receipt stays on the record, and your $persisted saved '
+          'question${persisted == 1 ? '' : 's'} are untouched.',
+      actionLabel: 'Acknowledge $attempts',
+      action: QgRecoveryAction.acknowledge,
+      blocking: true,
       eligible: eligible,
-    )) {
-      return false;
-    }
-    if (identity.isEmpty || identity == _handledIdentity) return false;
-    _handledIdentity = identity;
-    _open = true;
-    return true;
+    );
   }
-
-  /// Opens the popup on the owner's explicit request.
-  ///
-  /// Deliberately does not touch [_handledIdentity]: asking to see the dialog
-  /// again is not a new outcome, and re-opening it must not make the scheduler
-  /// believe a fresh one arrived.
-  bool openByRequest() {
-    if (_open) return false;
-    _open = true;
-    return true;
+  if (remaining <= 0) return null;
+  final retryLabel = qgRetryActionLabel(eligible, scopeBacked: scopeBacked);
+  if (retryLabel == null) {
+    return QgRecoverySurface(
+      title: 'Question generation is incomplete',
+      detail:
+          '$persisted of $requested questions saved; $remaining remain '
+          'unresolved and none of them is currently eligible for retry.',
+      actionLabel: 'Re-check generation state',
+      action: QgRecoveryAction.recheck,
+      blocking: false,
+    );
   }
-
-  /// Closes the dialog. The identity stays handled, so closing preserves the
-  /// acknowledgement and a rebuild cannot reopen what the owner just dismissed.
-  void close() => _open = false;
-
-  /// A different assessment is a different campaign history.
-  void reset() {
-    _handledIdentity = null;
-    _open = false;
-  }
+  return QgRecoverySurface(
+    title: 'Question generation is incomplete',
+    detail:
+        '$persisted of $requested questions saved; $remaining remain '
+        'unresolved. Retrying targets only the eligible missing scope and '
+        'preserves what is already saved.',
+    actionLabel: retryLabel,
+    action: QgRecoveryAction.retry,
+    blocking: false,
+    eligible: eligible,
+  );
 }

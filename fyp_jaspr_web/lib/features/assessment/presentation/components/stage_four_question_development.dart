@@ -45,8 +45,6 @@ import 'package:sitewise_jaspr_web/features/assessment/data/stage_four_five_api.
 import 'package:sitewise_jaspr_web/features/assessment/presentation/components/stage4_adaptive_routing_panel.dart';
 import 'package:sitewise_jaspr_web/features/assessment/presentation/components/stage4_section_status_chip.dart';
 import 'package:sitewise_jaspr_web/features/assessment/presentation/components/adaptive_preparation_panel_v2.dart';
-import 'package:sitewise_jaspr_web/features/assessment/presentation/components/stage4_recovery_shortfall_dialog.dart';
-import 'package:sitewise_jaspr_web/shared/presentation/components/dashboard_kit.dart';
 import 'package:sitewise_jaspr_web/shared/presentation/components/ui.dart';
 
 /// The build that produced the served bundle, shown on the page.
@@ -104,15 +102,6 @@ class StageFourQuestionDevelopment extends StatefulComponent {
 class _StageFourQuestionDevelopmentState
     extends State<StageFourQuestionDevelopment>
     with AssessmentChangeSync<StageFourQuestionDevelopment> {
-  /// The single authority over the recovery popup.
-  ///
-  /// CP-B08B: one popup, one acknowledgement, one retry. The gate owns both
-  /// facts (is it warranted, has this outcome been answered) so no second
-  /// surface can track the same state and disagree. It is not a completion
-  /// claim: a new campaign has a different identity and is offered on its own
-  /// merits.
-  final QgRecoveryPopupGate _recoveryGate = QgRecoveryPopupGate();
-
   Stage4DevelopmentNotifier get _notifier =>
       context.read(stage4DevelopmentProvider.notifier);
 
@@ -137,7 +126,6 @@ class _StageFourQuestionDevelopmentState
     if (oldComponent.marketplaceAssessmentId !=
         component.marketplaceAssessmentId) {
       attachChangeSyncTo(component.marketplaceAssessmentId);
-      _recoveryGate.reset();
       Future.microtask(() => _notifier.bind(component.marketplaceAssessmentId));
     }
   }
@@ -190,7 +178,6 @@ class _StageFourQuestionDevelopmentState
     // the confirmed-pool policy. Its `build()` returns the initial state and
     // loads nothing, so watching it adds no request.
     final routing = context.watch(stage4AdaptiveRoutingProvider);
-    _scheduleRecoveryPopup(state);
     // The property header and the five-stage timeline are NOT rendered here.
     //
     // `AssessmentWorkspacePage._workspace()` already renders both for every
@@ -207,46 +194,10 @@ class _StageFourQuestionDevelopmentState
       _mainPanel(state, routing),
       _rail(state, routing),
     ]);
-    if (!_recoveryGate.isOpen) return div(classes: 's4d', [layout]);
-    return div(classes: 's4d', [layout, _recoveryDialog(state)]);
-  }
-
-  /// Opens the recovery popup once for one finished campaign outcome.
-  ///
-  /// The identity comes from the server's campaign report: campaign id,
-  /// requested/persisted/remaining, outcome and recovery rounds. No new
-  /// fingerprint contract is introduced, and an ordinary rebuild cannot reopen
-  /// a notice the owner has already answered.
-  void _scheduleRecoveryPopup(Stage4DevelopmentState state) {
-    final opened = _recoveryGate.offer(
-      identity: _recoveryOutcomeIdentity(state),
-      hasBlockingUnknownDispatches: state.hasBlockingUnknownDispatches,
-      canStartRecovery: _canStartRecovery(state),
-      report: state.recovery,
-      eligible: _recoveryEligibleQuantity(state),
-    );
-    if (!opened) return;
-    Future.microtask(() {
-      if (!mounted) return;
-      setState(() {});
-    });
-  }
-
-  void _openRecoveryPopup() {
-    if (!mounted) return;
-    if (!_recoveryGate.openByRequest()) return;
-    setState(() {});
-  }
-
-  void _closeRecoveryPopup() {
-    if (!mounted || !_recoveryGate.isOpen) return;
-    _recoveryGate.close();
-    setState(() {});
-  }
-
-  Future<void> _retryRecovery() async {
-    _closeRecoveryPopup();
-    await _notifier.retryShortfall();
+    // No overlay is mounted from here any more. The recovery decision lives in
+    // the dashboard's inline status, so this component has exactly one surface
+    // and no state that can disagree with the server about it.
+    return div(classes: 's4d', [layout]);
   }
 
   // -- left column -----------------------------------------------------------
@@ -331,6 +282,11 @@ class _StageFourQuestionDevelopmentState
         // main work.
         if (state.questionsRead || state.questions.isNotEmpty)
           details(
+            // Keyed for the same reason as Sections 2 and 3: an inline
+            // "refreshing" notice above this element changes the length of the
+            // children list, and an unkeyed `<details>` is then recreated with
+            // its browser-held `open` state lost.
+            key: const ValueKey('s4d-questions-section'),
             attributes: const {'open': 'true'},
             classes: 's4d-dash__section',
             [
@@ -622,6 +578,11 @@ class _StageFourQuestionDevelopmentState
       // a pool exists. Before that the section would be reporting on a pool the
       // backend has not built.
       if (_designValidated(state)) _readinessStrip(readiness),
+      // The recovery status is inline, above the primary action, because it is
+      // a state of this campaign rather than an event that interrupts the page.
+      // It is not a dialog: nothing opens itself, nothing has to be dismissed,
+      // and a reload cannot re-present a decision the owner already made.
+      ..._recoveryStatus(state),
       ..._stage4PrimaryAction(state),
     ]);
   }
@@ -633,23 +594,32 @@ class _StageFourQuestionDevelopmentState
 
   /// Section 2 or 3: the expandable card, its summary status, and the panel
   /// whose own badge reads the same indicator.
+  ///
+  /// The `<details>` element is keyed so it is matched across rebuilds rather
+  /// than recreated. Its `open` state is a browser property, not a value this
+  /// build controls: if the element is replaced, the section silently collapses
+  /// — which is what a routing action used to look like from the owner's side.
   Component _routingSectionDetails({
     required Stage4DevelopmentState state,
     required Stage4SectionIndicator indicator,
     required String key,
     required String title,
     required Stage4RoutingSection section,
-  }) => details(classes: 's4d-dash__section', [
-    summary([Component.text(title), _sectionStatus(indicator)]),
-    Stage4AdaptiveRoutingPanel(
-      key: ValueKey(key),
-      args: state.binding!,
-      questionsConfirmed: state.confirmed,
-      waiting: !_designValidated(state),
-      routingSection: section,
-      indicator: indicator,
-    ),
-  ]);
+  }) => details(
+    key: ValueKey('$key-section'),
+    classes: 's4d-dash__section',
+    [
+      summary([Component.text(title), _sectionStatus(indicator)]),
+      Stage4AdaptiveRoutingPanel(
+        key: ValueKey(key),
+        args: state.binding!,
+        questionsConfirmed: state.confirmed,
+        waiting: !_designValidated(state),
+        routingSection: section,
+        indicator: indicator,
+      ),
+    ],
+  );
 
   /// Derives the routing-disposition readiness the dashboard and the primary
   /// action both read.
@@ -676,7 +646,13 @@ class _StageFourQuestionDevelopmentState
       poolPolicy: routing.poolPolicy,
       candidates: routing.candidates,
       confirmed: confirmed,
-      loading: routing.loading,
+      // CP07: a section-scope re-read is a read in flight, so the strip reports
+      // processing rather than a verdict it is about to replace. The strip, both
+      // section headers and the panel badges all derive from this one provider
+      // state, so a targeted read of `candidates` or `poolPolicy` updates every
+      // one of them at once — no full reload is involved anywhere in this path.
+      loading:
+          routing.loading || routing.design.reading || routing.policy.reading,
       busy: routing.busy != null,
       // Routing readiness is decided by the routing read. A preparation-pool or
       // execution-disclosure failure is a different scope: it cannot verify or
@@ -797,59 +773,14 @@ class _StageFourQuestionDevelopmentState
       // nothing on top of a mandatory modal disclosure.
       return const [];
     }
-    final report = state.recovery;
+    // Recovery — an unresolved attempt or an incomplete campaign — is stated by
+    // `_recoveryStatus` above, with its own single action. It is deliberately
+    // not repeated here: two controls for one decision was the defect, not the
+    // layout. Only a failure that is *not* a recovery state (generation never
+    // initialized) falls through to the branch below.
     final scope = state.generationScope;
-    final remaining = scope?.outstanding ?? report?.remaining ?? 0;
-    final eligible = scope?.eligible ?? _recoveryEligibleQuantity(state);
-    if (remaining > 0) {
-      // One source of truth for "can a retry be offered": the label is null
-      // exactly when no remaining slot is eligible, so the button and the
-      // explanation can never disagree about whether the action exists.
-      final retryLabel = qgRetryActionLabel(eligible, scopeBacked: scope != null);
-      // "Retry 0" is not an action. When no remaining slot is eligible, the
-      // honest surface states why and offers a refresh; a Retry button here
-      // opened a dialog whose only action could not dispatch.
-      if (retryLabel == null) {
-        return [
-          div(classes: 's4d-dash__primary', [
-            p([
-              Component.text(
-                'Question generation is incomplete. '
-                '${scope?.persistedUnique ?? report?.persisted ?? 0} of '
-                '${scope?.originalRequested ?? report?.requested ?? 0} '
-                'questions saved; $remaining remain unresolved. No remaining '
-                'question is currently eligible for retry. '
-                '${_notifier.retryBlockReason(state)}',
-              ),
-            ]),
-            button(
-              attributes: const {'type': 'button'},
-              events: events(onClick: _notifier.load),
-              [Component.text('Re-check generation state')],
-            ),
-          ]),
-        ];
-      }
-      return [
-        div(classes: 's4d-dash__primary', [
-          p([
-            Component.text(
-              'Question generation incomplete. '
-              '${scope?.persistedUnique ?? report?.persisted ?? 0} of '
-              '${scope?.originalRequested ?? report?.requested ?? 0} '
-              'questions saved; $remaining remain unresolved. Retrying targets '
-              'only the eligible missing scope.',
-            ),
-          ]),
-          button(
-            classes: 'primary',
-            attributes: const {'type': 'button'},
-            events: events(onClick: _openRecoveryPopup),
-            [Component.text(retryLabel)],
-          ),
-        ]),
-      ];
-    }
+    final remaining = scope?.outstanding ?? state.recovery?.remaining ?? 0;
+    if (state.hasBlockingUnknownDispatches || remaining > 0) return const [];
     if (state.generationFailed) {
       return [
         div(classes: 's4d-dash__primary', [
@@ -863,7 +794,7 @@ class _StageFourQuestionDevelopmentState
           button(
             classes: 'primary',
             attributes: const {'type': 'button'},
-            events: events(onClick: _openRecoveryPopup),
+            events: events(onClick: _notifier.generate),
             [Component.text('Retry generation')],
           ),
         ]),
@@ -1194,194 +1125,82 @@ class _StageFourQuestionDevelopmentState
         report: state.recovery,
       );
 
-  bool _canStartRecovery(Stage4DevelopmentState state) =>
-      !state.generating && !state.consentBusy && state.consentRequired == null;
-
-  String _recoveryOutcomeIdentity(Stage4DevelopmentState state) =>
-      qgRecoveryOutcomeIdentity(
-        blockingUnknownDispatchIds: state.blockingUnknownDispatchIds,
-        campaignId: state.batch?.campaignId ?? '',
-        report: state.recovery,
-      );
-
-  /// The owner's decision about dispatches whose outcome never arrived.
+  /// The inline recovery status and its one action.
   ///
-  /// Deliberately separate from the shortfall dialog. A shortfall is work that
-  /// did not happen; this is work that may have happened and cannot be proven.
-  /// The two need different words, because only one of them costs the owner
-  /// authority they cannot get back.
-  Component _abandonmentDialog(Stage4DevelopmentState state) {
-    final count = state.blockingUnknownDispatchIds.length;
-    return SitewiseDialog(
-      title: 'An earlier request was not confirmed',
-      ariaLabel: 'Unconfirmed provider outcome',
-      panelClass: 's4d-recovery-dialog',
-      onClose: _closeRecoveryPopup,
-      body: div(classes: 's4d-recovery', [
-        div(classes: 's4d-recovery__header', [
-          div(classes: 's4d-recovery__heading', [
-            h3([Component.text('An earlier request was not confirmed')]),
-            span(classes: 's4d-recovery__status', [
-              Component.text('$count unconfirmed'),
+  /// This replaces the modal that opened itself. Two facts made the popup
+  /// unnecessary rather than merely annoying: the decision it asked for is now
+  /// recorded by its own endpoint, and the state it reported — requested, saved,
+  /// unresolved — is already on this dashboard. What is left is a sentence and
+  /// one button, in the place the counts are.
+  ///
+  /// It is a status, not an event: nothing opens, nothing must be dismissed, and
+  /// a reload cannot re-present a decision the owner already made, because the
+  /// decision is server state rather than a closed dialog.
+  List<Component> _recoveryStatus(Stage4DevelopmentState state) {
+    final counts = _generationCounts(state);
+    final surface = qgRecoverySurface(
+      hasBlockingUnknownDispatches: state.hasBlockingUnknownDispatches,
+      blockingCount: state.blockingUnknownDispatchIds.length,
+      requested: counts.requested,
+      persisted: counts.generated,
+      remaining: counts.remaining,
+      eligible: _recoveryEligibleQuantity(state),
+      scopeBacked: state.generationScope != null,
+      busy: state.generating || state.consentBusy,
+      consentOpen: state.consentRequired != null,
+    );
+    if (surface == null) return const [];
+    final blocked = state.blockingUnknownDispatchIds.length;
+    return [
+      div(
+        classes:
+            's4d-dash__primary s4d-recovery-inline'
+            '${surface.blocking ? ' is-blocking' : ''}',
+        [
+          div(classes: 's4d-recovery-inline__head', [
+            strong([Component.text(surface.title)]),
+            span(classes: 's4d-recovery-inline__state', [
+              Component.text(
+                surface.blocking
+                    ? '$blocked unconfirmed'
+                    : '${counts.generated} of ${counts.requested} saved',
+              ),
             ]),
           ]),
-          button(
-            classes: 'btn btn--ghost s4d-recovery__close',
-            attributes: const {
-              'type': 'button',
-              'aria-label': 'Close dialog',
-            },
-            events: events(onClick: _closeRecoveryPopup),
-            [const Icon('close', label: 'Close dialog')],
-          ),
-        ]),
-        p(classes: 's4d-recovery__description', [
-          Component.text(
-            '$count provider request${count == 1 ? '' : 's'} ended without a '
-            'confirmed outcome. The provider may have produced — and charged '
-            'for — a response that never reached us.',
-          ),
-        ]),
-        p([
-          Component.text(
-            'That output cannot be claimed, so it is not counted as a question, '
-            'and the dispatch authority those requests consumed is not '
-            'refunded. Generation cannot continue until you decide what happens '
-            'to them.',
-          ),
-        ]),
-        p([
-          Component.text(
-            'Acknowledging them records that decision, keeps every receipt and '
-            'every consumed dispatch on the record, and prepares a replacement '
-            'request. Nothing is sent until you review and authorize that '
-            'replacement.',
-          ),
-        ]),
-        div(classes: 's4d-recovery__actions', [
-          button(
-            classes: 'btn btn--ghost',
-            attributes: const {'type': 'button'},
-            events: events(onClick: _closeRecoveryPopup),
-            [Component.text('Decide later')],
-          ),
+          p([Component.text(surface.detail)]),
+          // The server's own sentence about what just happened, when there is
+          // one. It is never invented here: the acknowledgement receipt and the
+          // dispatch outcome are the only sources.
+          if (state.generationMessage != null)
+            p(classes: 's4d-recovery-inline__message', [
+              Component.text(state.generationMessage!),
+            ]),
           button(
             classes: 'primary',
             attributes: const {'type': 'button'},
-            events: events(
-              onClick: () {
-                _closeRecoveryPopup();
-                _notifier.abandonUnavailableDispatches();
-              },
-            ),
-            [
-              // "Abandon" read as "throw the work away". What the control
-              // actually does is acknowledge an unconfirmed outcome and keep
-              // every receipt and consumed dispatch, so the label now says so.
-              Component.text(
-                'Acknowledge unresolved attempts',
-              ),
-            ],
+            events: events(onClick: () => _recoveryAction(surface.action)),
+            [Component.text(surface.actionLabel)],
           ),
-        ]),
-      ]),
-    );
+        ],
+      ),
+    ];
   }
 
-  Component _recoveryDialog(Stage4DevelopmentState state) {
-    if (state.hasBlockingUnknownDispatches) return _abandonmentDialog(state);
-    final report = state.recovery;
-    if (report == null) {
-      // No campaign exists: this failure happened before generation
-      // initialized, so question recovery is neither possible nor honest to
-      // offer. The previous branch here rendered an empty div, which read to
-      // the owner as a dead Fix button. Offer the initialization retry
-      // instead: the refusal happened before any provider dispatch, so there
-      // is no unknown provider outcome to reconcile and no budget was spent.
-      return SitewiseDialog(
-        title: 'Generation did not start',
-        ariaLabel: 'Adaptive generation initialization failure',
-        panelClass: 's4d-recovery-dialog',
-        onClose: _closeRecoveryPopup,
-        body: div(classes: 's4d-recovery', [
-          div(classes: 's4d-recovery__header', [
-            div(classes: 's4d-recovery__heading', [
-              h3([Component.text('Generation did not start')]),
-              span(classes: 's4d-recovery__status', [
-                Component.text('Nothing was generated'),
-              ]),
-            ]),
-            button(
-              classes: 'btn btn--ghost s4d-recovery__close',
-              attributes: const {
-                'type': 'button',
-                'aria-label': 'Close dialog',
-              },
-              events: events(onClick: _closeRecoveryPopup),
-              [const Icon('close', label: 'Close dialog')],
-            ),
-          ]),
-          p(classes: 's4d-recovery__description', [
-            Component.text(
-              state.generationMessage ??
-                  'The generation request was refused by the server before a '
-                      'campaign was created.',
-            ),
-          ]),
-          p([
-            Component.text(
-              'No provider dispatch was made for this attempt and no budget '
-              'was consumed, so there is no shortfall to recover. Retrying '
-              'initializes a new generation campaign for the same selection.',
-            ),
-          ]),
-          div(classes: 's4d-recovery__actions', [
-            button(
-              classes: 'btn btn--ghost',
-              attributes: const {'type': 'button'},
-              events: events(onClick: _closeRecoveryPopup),
-              [Component.text('Close')],
-            ),
-            button(
-              classes: 'primary',
-              attributes: const {'type': 'button'},
-              events: events(
-                onClick: () {
-                  _closeRecoveryPopup();
-                  _notifier.generate();
-                },
-              ),
-              [Component.text('Retry generation')],
-            ),
-          ]),
-        ]),
-      );
+  /// Runs the one action the inline status offers.
+  ///
+  /// The two decisions stay distinct all the way down: acknowledging records a
+  /// decision and dispatches nothing; retrying is an ordinary generation that
+  /// goes through the consent rules on its own.
+  void _recoveryAction(QgRecoveryAction action) {
+    if (action == QgRecoveryAction.acknowledge) {
+      _notifier.acknowledgeUnresolvedAttempts();
+      return;
     }
-    final eligible = _recoveryEligibleQuantity(state);
-    final counts = _generationCounts(state);
-    final generated = counts.generated;
-    final outstanding = counts.remaining;
-    final requested = counts.requested;
-    // With nothing eligible, promising that "retrying will target the remaining
-    // eligible questions" would describe an action that does not exist.
-    final savedSentence = qgRecoverySavedSentence(
-      eligible: eligible,
-      generated: generated,
-    );
-    // The dialog is its own component so its rendered output can be asserted
-    // without a live backend. Every decision stays here: the component receives
-    // values, never the notifier state, so it cannot form a second opinion.
-    return Stage4RecoveryShortfallDialog(
-      requested: requested,
-      generated: generated,
-      outstanding: outstanding,
-      eligible: eligible,
-      scopeBacked: state.generationScope != null,
-      savedSentence: savedSentence,
-      hasReviewableQuestions: report.persisted > 0 || state.questions.isNotEmpty,
-      onRetry: _retryRecovery,
-      onClose: _closeRecoveryPopup,
-    );
+    if (action == QgRecoveryAction.retry) {
+      _notifier.retryShortfall();
+      return;
+    }
+    _notifier.load();
   }
 
   /// The owner-facing disclosure for the exact requests a pass would send.

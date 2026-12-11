@@ -200,6 +200,17 @@ def read(engine,*,actor_id,assessment_id,confirmation_id,context_id):
                   AND r.context_id=:ctx AND l.validation_json->>'result'='VALID'
             '''),{'a':str(assessment_id),'u':str(actor_id),'cf':str(confirmation_id),
                   'ctx':str(context_id)}).scalars()}
+        # The owner's standalone decision (``m2_qg_recovery_acknowledgements``)
+        # is the current mechanism: it records the decision without creating a
+        # consent row, so an unresolved attempt can be acknowledged without a
+        # provider call. Consent-block acknowledgements are still read, because
+        # a decision recorded before the split must keep releasing its hold —
+        # dropping them would resurrect holds the owner already answered.
+        from sitewise.services.qg_recovery_acknowledgement import (
+            acknowledged_ids as standalone_acknowledged)
+        acknowledged|=standalone_acknowledged(c,actor_id=actor_id,
+            assessment_id=assessment_id,confirmation_id=confirmation_id,
+            context_id=context_id)
         blocking_unknown=[r for r in unknown if str(r['authorization_id']) not in acknowledged|recovered]
         status=status_verdict(blocking_unknown=blocking_unknown,pending=pending,
             interrupted=interrupted,unknown=unknown,acknowledged=acknowledged,

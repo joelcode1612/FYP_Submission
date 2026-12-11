@@ -209,7 +209,8 @@ function Invoke-NativeStream {
             Push-Location -LiteralPath $WorkingDirectory
             $pushed = $true
         }
-        & $FilePath @ArgumentList
+        # Keep native command output off the function success stream.
+        & $FilePath @ArgumentList 2>&1 | Out-Host
         $code = $LASTEXITCODE
         if ($null -eq $code) { $code = 0 }
         return [int]$code

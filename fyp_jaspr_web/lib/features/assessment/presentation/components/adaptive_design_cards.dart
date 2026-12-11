@@ -208,12 +208,18 @@ class AdaptiveDesignCards extends StatelessComponent {
       ]),
     ];
     if (group.collapsed) {
-      return details(classes: 'cqr-group cqr-group--collapsible', [
-        summary(heading),
-        ...body,
-      ]);
+      // Keyed by the group's own title, which is stable for a given kind.
+      // Without a key the groups are matched by position, so any shift in the
+      // sibling list above recreates them — and a recreated `<details>` loses
+      // its browser-held `open` state. That is what made an expanded group
+      // collapse (the cards appear to hide) after an unrelated action.
+      return details(
+        key: ValueKey('cqr-group-${group.title}'),
+        classes: 'cqr-group cqr-group--collapsible',
+        [summary(heading), ...body],
+      );
     }
-    return div(classes: 'cqr-group', [
+    return div(key: ValueKey('cqr-group-${group.title}'), classes: 'cqr-group', [
       div(classes: 'cqr-group__head', heading),
       ...body,
     ]);
@@ -223,6 +229,11 @@ class AdaptiveDesignCards extends StatelessComponent {
 
   Component _card(AdaptiveDesign design, Map<String, _QuestionFacts> index) =>
       article(
+    // Keyed by the design's own id. A card list is rebuilt whenever a design is
+    // added or removed, and without keys every surviving card would be
+    // re-created from the shifted position — losing any DOM state it holds and
+    // re-running its own disclosure.
+    key: ValueKey('cqr-design-${design.designId}'),
     classes: 'cqr-design',
     attributes: {'aria-label': design.title.isEmpty ? 'Design' : design.title},
     [

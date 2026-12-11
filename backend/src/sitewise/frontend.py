@@ -61,27 +61,57 @@ def _not_found() -> Response:
     return JSONResponse({"detail": "Not Found"}, status_code=404)
 
 
+def _resolve_dist(dist_dir: Path | None) -> Path:
+    return dist_dir or Path(
+        os.environ.get(DIST_DIR_ENV) or DEFAULT_DIST_DIR
+    ).resolve()
+
+
 def mount_frontend(app: FastAPI, dist_dir: Path | None = None) -> bool:
     """Serve the compiled Jaspr frontend alongside the API.
 
     Must be called AFTER ``app.include_router(...)`` so the catch-all route is
     registered last and never shadows ``/api/v1/*``, ``/health``, ``/docs`` or
-    ``/openapi.json``. Returns True when the frontend is mounted; a missing
-    build output keeps the API usable (API-only deployments) after logging —
-    the run launcher reports the missing assets as a hard startup error.
+    ``/openapi.json``.
+
+    The route is registered **unconditionally**, and the build directory is
+    re-checked on every request instead of once at import time. Resolving the
+    shell eagerly made a rebuild a trap: `jaspr build` recreates
+    `build/jaspr` from scratch, so a server that started while the directory
+    was absent (or mid-rebuild) never registered the route at all, and every
+    frontend path answered 404 until the process was restarted — the API
+    looked healthy the whole time, which made the failure hard to read.
+    Resolving late means a build that appears after startup is served
+    immediately, with no restart.
+
+    Returns True when the build output is present at mount time. ``False``
+    means "API-only for now" — the launcher reports that as a startup error,
+    and the route still answers sensibly if a build appears later.
     """
-    dist = dist_dir or Path(
-        os.environ.get(DIST_DIR_ENV) or DEFAULT_DIST_DIR
-    ).resolve()
-    index = dist / "index.html"
-    if not index.is_file():
-        return False
+    configured = _resolve_dist(dist_dir)
+    available_at_mount = (configured / "index.html").is_file()
 
     def serve(full_path: str) -> Response:
         # Backstop for unmatched API-shaped paths (real /api/v1 routes are
         # matched before this handler runs).
         if full_path == "api" or full_path.startswith("api/"):
             return _not_found()
+
+        dist = configured
+        index = dist / "index.html"
+        if not index.is_file():
+            # The build has not been produced (or is mid-rebuild). Say so
+            # plainly instead of a bare 404 that reads like a routing bug.
+            return JSONResponse(
+                {
+                    "detail": (
+                        "Compiled frontend not found at "
+                        f"{dist}. Run 'jaspr build' in fyp_jaspr_web."
+                    )
+                },
+                status_code=503,
+                headers={"Cache-Control": "no-store"},
+            )
 
         candidate = (dist / full_path).resolve() if full_path else dist
         try:
@@ -116,4 +146,4 @@ def mount_frontend(app: FastAPI, dist_dir: Path | None = None) -> bool:
     async def frontend(full_path: str) -> Response:
         return serve(full_path)
 
-    return True
+    return available_at_mount

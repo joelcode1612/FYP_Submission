@@ -586,8 +586,18 @@ def generate(engine, *, actor_id,assessment_id,confirmation_id,context_id,object
     # numbered in the parent's ordinal space. ``None`` for an ordinary campaign,
     # which then keeps the local 0..n-1 enumeration it has always used.
     recovery_slot_ordinals=None
+    # A manual retry completes slots the original envelope already granted a
+    # slot for. Round 0's slot for a retried measurement was consumed by the
+    # campaign that failed, so dispatching the retry at round 0 demanded a fresh
+    # consent for authority the owner had already granted — the repeated form.
+    # The retry therefore runs in the next round whose slot is still unused, and
+    # the preview derives the same number from the same scope so the manifest it
+    # discloses is the one this dispatch consumes.
+    starting_round=0
     if recovery_of_campaign_id:
-        from sitewise.services.qg_generation_scope import slot_ordinals_from_scope
+        from sitewise.services.qg_generation_scope import (
+            next_dispatch_round, slot_ordinals_from_scope)
+        starting_round=next_dispatch_round(previous.get('generation_scope'))
         recovery_slot_ordinals=slot_ordinals_from_scope(previous.get('generation_scope'))
     requests,held=prepare_requests(engine,actor_id=actor_id,assessment_id=assessment_id,
                                   objective_ids=objective_ids,quantity=quantity,question_counts=question_counts,request_purposes=request_purposes,feedback=feedback)
@@ -634,7 +644,7 @@ def generate(engine, *, actor_id,assessment_id,confirmation_id,context_id,object
     # the worst case is twice the plan -- exactly the ``backup_calls`` the
     # manifest discloses. With no backup authorized this is byte-for-byte the
     # number it always was, so no existing envelope or acknowledgement moves.
-    capacity=max(1,len(requests))*(1+max_rounds)*(2 if backup_model else 1)
+    capacity=max(1,len(requests))*(1+max_rounds-starting_round)*(2 if backup_model else 1)
     if previous.get('acknowledged_unavailable_outputs'):
         ceiling=(previous.get('active_recovery_acknowledgement') or {}).get('cumulative_dispatch_ceiling',33)
         capacity=min(capacity,max(0,ceiling-previous['dispatch_accounting']['reserved_dispatches']))
@@ -1069,7 +1079,7 @@ def generate(engine, *, actor_id,assessment_id,confirmation_id,context_id,object
     persisted_by_objective={}
     feedback=dict(feedback or {})
     failed_purposes={}
-    round_index=0
+    round_index=starting_round
     pending=(requests,held,quantity)
     while True:
         round_requests,held_round,requested_round=pending

@@ -1969,106 +1969,12 @@
 
 /* Collapsed, read-only publication readiness. It is deliberately neutral:
    the visible rail no longer carries four red requirement rows. */
-.cq5 .cqr-ready {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border, var(--asw-border-strong,#cbd5e1));
-}
-
-.cq5 .cqr-ready__summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  color: var(--asw-ink,#182235);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.cq5 .cqr-ready__count {
-  color: var(--asw-muted,#475569);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.cq5 .cqr-ready__row {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  gap: 10px;
-  padding: 9px 0 0;
-}
-
-.cq5 .cqr-ready__status {
-  color: var(--asw-warning,#854d0e);
-  font-size: 10px;
-  font-weight: 750;
-  line-height: 1.35;
-}
-
-.cq5 .cqr-ready__status.is-satisfied {
-  color: var(--asw-success,#0f766e);
-}
-
-.cq5 .cqr-ready__copy {
-  display: grid;
-  gap: 3px;
-  color: var(--asw-muted,#475569);
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.cq5 .cqr-ready__copy strong {
-  color: var(--asw-ink,#182235);
-  font-size: 11px;
-}
-
-.cq5 .cqr-ready__action {
-  color: var(--asw-muted,#475569);
-  font-style: italic;
-}
-
 /* ---------------------------------------------------------------------------
    CP-02 — customer participation
    Publication and fielding are separate authorities. These rules keep the
    fielding card inside the existing Stage 5 surface: same card padding, same
    token palette, no new colours.
    --------------------------------------------------------------------------- */
-
-.cq5 .cqr-participation {
-  border-top: 1px solid var(--asw-line,#e2e8f0);
-}
-
-.cq5 .cqr-participation__body {
-  display: grid;
-  gap: 10px;
-}
-
-.cq5 .cqr-participation__body h4 {
-  margin: 4px 0 0;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--asw-muted,#475569);
-}
-
-.cq5 .cqr-participation__field {
-  display: grid;
-  gap: 4px;
-  font-size: 11px;
-  color: var(--asw-muted,#475569);
-}
-
-.cq5 .cqr-participation__field input {
-  width: 100%;
-  padding: 7px 9px;
-  border: 1px solid var(--asw-line,#e2e8f0);
-  border-radius: 8px;
-  background: var(--asw-surface,#ffffff);
-  color: var(--asw-ink,#182235);
-  font-size: 12px;
-}
 
 .cq5 .cqr-participation__ack {
   display: flex;
@@ -2079,25 +1985,7 @@
   color: var(--asw-ink,#182235);
 }
 
-.cq5 .cqr-participation__invite {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.cq5 .cqr-participation__invite input {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 7px 9px;
-  border: 1px solid var(--asw-line,#e2e8f0);
-  border-radius: 8px;
-  background: var(--asw-surface,#ffffff);
-  color: var(--asw-ink,#182235);
-  font-size: 12px;
-}
-
-.cq5 .cqr-participation__note,
-.cq5 .cqr-participation__blockers {
+.cq5 .cqr-participation__note {
   margin: 0;
   padding: 8px 10px;
   border-radius: 8px;
@@ -2105,27 +1993,6 @@
   color: var(--asw-muted,#475569);
   font-size: 11px;
   line-height: 1.5;
-}
-
-.cq5 .cqr-participation button[disabled] {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-@media (max-width: 640px) {
-  .cq5 .cqr-participation__invite {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
-
-.cq5 .cqr-participation__code {
-  margin: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
-  letter-spacing: 0.02em;
-  color: var(--asw-muted,#475569);
-  opacity: 0.85;
 }
 
 .cq5 .cqr-participation__scope {
@@ -2277,12 +2144,6 @@
   border-top: 1px solid var(--border, var(--asw-border-strong, #cbd5e1));
 }
 
-.cq5 .cqr-pubreq--absent {
-  color: var(--asw-muted, #475569);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
 .cq5 .cqr-pubreq__head {
   display: flex;
   align-items: baseline;
@@ -2381,6 +2242,90 @@
   font-size: 10.5px;
   font-style: italic;
   line-height: 1.45;
+}
+
+/* The "not verified yet" / "no detail returned" line. It was referenced by the
+   old card but had no rule, so it inherited body text; it is now the only thing
+   shown before the first verification, so it is styled as a quiet note. */
+.cq5 .cqr-pubreq__note {
+  margin: 0 0 8px;
+  color: var(--asw-muted, #475569);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* The tick inside a satisfied badge. The badge is 22px with a 10px numeral
+   when outstanding; the glyph is sized to sit inside the same circle. */
+.cq5 .cqr-pubreq__badge .ms {
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* CP02: the count is accompanied by a progress indicator, so "5 of 7" is
+   readable at a glance without counting rows. */
+.cq5 .cqr-pubreq__progress {
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e2e8f0;
+  margin: 0 0 10px;
+}
+
+.cq5 .cqr-pubreq__progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cq-blue, var(--action, #2563eb));
+  transition: width 160ms ease-out;
+}
+
+.cq5 .cqr-pubreq__row.is-satisfied .cqr-pubreq__progress-fill {
+  background: var(--cq-blue, var(--action, #2563eb));
+}
+
+/* A requirement that depends on an earlier one has not failed — it has not
+   been reached. Muted rather than warning-coloured, so it is not read as a
+   second defect beside the one that actually blocks it. */
+.cq5 .cqr-pubreq__row.is-not-verified .cqr-pubreq__status {
+  font-style: italic;
+}
+
+/* The server's own explanation of the failure. Distinct from the action line
+   beneath it: this says what is wrong, that says what clears it. */
+.cq5 .cqr-pubreq__reason {
+  color: var(--asw-muted, #64748b);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.cq5 .cqr-pubreq__questions {
+  color: var(--asw-muted, #64748b);
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* A retained-but-outdated verification. The rows stay on screen (removing them
+   would look like the checklist had been cleared) and the whole block is marked
+   so nothing in it reads as a fresh pass. */
+.cq5 .cqr-pubreq.is-stale {
+  opacity: 0.92;
+}
+
+.cq5 .cqr-pubreq__stale {
+  margin: 0 0 8px;
+  padding: 7px 9px;
+  border-left: 3px solid var(--asw-warning, #854d0e);
+  background: #fffbeb;
+  color: #7c2d12;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.cq5 .cqr-pubreq__refreshing {
+  margin: 0 0 8px;
+  color: var(--asw-muted, #64748b);
+  font-size: 10.5px;
+  font-style: italic;
 }
 
 /* -- diagnostics ---------------------------------------------------------- */

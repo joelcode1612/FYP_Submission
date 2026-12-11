@@ -159,6 +159,33 @@ def _campaign_slots(campaign, saved_by_auth):
             }
 
 
+def next_dispatch_round(scope, *, maximum_rounds=None) -> int:
+    """The first round whose granted slot a manual retry may still consume.
+
+    The original envelope grants one slot per planned request per authorized
+    round (0 = the pass the owner asked for, 1..N = recovery capacity). A round-0
+    slot is consumed by the campaign that dispatched it, so a retry planned at
+    round 0 asks for authority that no longer exists and forces a second
+    disclosure for a scope the owner already approved. Planning the retry in the
+    round after the latest attempt keeps the dispatch inside the original
+    envelope and inside the remaining budget.
+
+    Returns 0 when nothing is known about the scope, which is the ordinary
+    initial campaign and the honest answer when no slot history exists.
+    """
+    if maximum_rounds is None:
+        from sitewise.services.qg_recovery import MAX_RECOVERY_ROUNDS
+        maximum_rounds = MAX_RECOVERY_ROUNDS
+    slots = (scope or {}).get('eligible_slots') or []
+    if not slots:
+        return 0
+    latest = max(int(slot.get('round') or 0) for slot in slots)
+    # Clamped to the rounds the envelope can grant. A scope that already spent
+    # its last round returns that round: no unused slot covers it, so the
+    # preview reports the plan as uncovered and a fresh disclosure is required.
+    return min(int(maximum_rounds), latest + 1)
+
+
 def slot_ordinals_from_scope(scope):
     """The ordinal queues a manual retry must address, per (objective, purpose).
 
@@ -460,6 +487,10 @@ def compute(campaigns, *, persisted_by_authorization=None,
             'objective_id': s['objective_id'],
             'purpose': s['purpose'],
             'ordinal': s['ordinal'],
+            # The round whose slot this attempt consumed. A retry reads it to
+            # find the next round it may still spend, instead of re-asking for
+            # authority the original envelope already granted.
+            'round': int(s.get('round') or 0),
             'measurement_intent_id': s['measurement_intent_id'],
             'measurement_intent': s['measurement_intent'],
             'measurement_role': s['measurement_role'],

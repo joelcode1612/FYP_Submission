@@ -9,7 +9,7 @@ SiteWise is a property marketplace with location intelligence, property verifica
 - `fyp_mobile_app/` — Flutter mobile client.
 - `shared_logic/` — framework-independent Dart domain and application logic.
 - `backend/baseline/` — compatibility schema baseline used by the legacy reduced installer; do not combine it with the full package on the same database.
-- `data/spatial/` — database installation directory. The large full database package is not published to GitHub and must be obtained separately; its `install.sql` is the future authoritative entry point but is currently blocked while extraction is incomplete. `install_reduced_spatial.sql` is temporarily retained for the reduced demonstration procedure.
+- `data/spatial/` — database installation directory. The large full database package is not published to GitHub and must be obtained separately; its `install.sql` is the future authoritative entry point but is currently blocked while extraction is incomplete. `install_reduced_spatial.sql` is temporarily retained for the reduced demonstration procedure; `data/spatial/recovery/` holds the analytical records that procedure omits and must be applied after it.
 - `docs/` — installation, database, architecture, ML, demonstration and limitations.
 
 ## Prerequisites
@@ -134,6 +134,73 @@ Write-Host "Spatial data installation completed." `
     -ForegroundColor Green
 ```
 
+### Required Software Versions
+
+| Software | Required or verified version |
+|---|---|
+| Python | 3.11+ (installation verified with 3.12.0) |
+| PostgreSQL | 18 (64-bit) |
+| PostGIS | 3.6.2 (3.7.0 verified for reduced-data import) |
+| pgRouting | 4.0.1 (4.0.3 verified for reduced-data import) |
+| Flutter SDK | 3.44.6 |
+| Dart SDK | 3.12.2 |
+| Node.js | 22 recommended |
+| Java JDK | 17 LTS |
+| Android SDK | Required for mobile development |
+| Supabase | Configured project |
+
+### Flutter and Dart SDK Configuration
+
+The project requires Flutter 3.44.6 with its bundled Dart SDK 3.12.2.
+
+Download the required Flutter SDK from the official archive:
+
+https://docs.flutter.dev/install/archive
+
+Flutter 3.47.0 and Dart 3.13.0 are incompatible with the project's pinned build_web_compilers 4.8.0 dependency.
+
+If another Flutter version is already installed, extract Flutter 3.44.6 into a separate directory. Do not merge or overwrite the existing SDK.
+
+Configure the SDK path in PowerShell:
+
+```powershell
+$env:Path = "C:\Users\HP\flutter_3.44.6\bin;$env:Path"
+```
+
+Adjust the path according to the actual extraction directory.
+
+Verify the active SDK versions:
+
+```powershell
+where.exe flutter
+where.exe dart
+flutter --version
+dart --version
+```
+
+Expected versions:
+
+- Flutter 3.44.6
+- Dart 3.12.2
+
+Resolve the project dependencies from the repository root:
+
+```powershell
+flutter pub get
+```
+
+The message "Got dependencies!" indicates successful package resolution. Warnings about newer package versions do not indicate installation failure.
+
+Do not upgrade the existing dependencies or modify pubspec.yaml solely to accommodate a newer Flutter or Dart SDK.
+
+Run the automated installer in the same PowerShell session:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-sitewise.ps1 -Profile full
+```
+
+The temporary PATH configuration must be reapplied when opening a new PowerShell terminal.
+
 ### Database Installation Troubleshooting
 
 | Error | Solution |
@@ -170,8 +237,11 @@ cd fyp_jaspr_web
 dart run jaspr_cli:jaspr build
 cd ..
 
-# For the current reduced demonstration procedure, apply backend/baseline/*.sql
-# then data/spatial/install_reduced_spatial.sql as described in docs/DATABASE_SETUP.md.
+# For the current reduced demonstration procedure, apply backend/baseline/*.sql,
+# then data/spatial/install_reduced_spatial.sql, then the analytical recovery
+# package data/spatial/recovery/02_import_missing_analytics.sql, as described in
+# docs/DATABASE_SETUP.md. The recovery step is required: without it the
+# Recommendations dropdown offers one state instead of four.
 # The complete data/spatial/install.sql procedure remains blocked until extraction finishes.
 
 .\verify-installation.ps1
@@ -182,10 +252,13 @@ Full startup and verification commands are in `docs/INSTALLATION.md` and `REQUIR
 
 ## Demonstration and limitations
 
-See `docs/DEMONSTRATION.md` and `docs/LIMITATIONS.md`. The reduced installer bundles a Kota Damansara demonstration subset. The complete database package is present in `data/spatial/` but remains incomplete until the outstanding extraction units are finished. Simulated evaluation records are not installed by default and must never be presented as customer research.
+See `docs/DEMONSTRATION.md` and `docs/LIMITATIONS.md`. The reduced installer carries the full 824-property catalogue across four regions but omits two analytical relations; `data/spatial/recovery/` restores them and must be applied after it. The complete database package is present in `data/spatial/` but remains incomplete until the outstanding extraction units are finished. Simulated evaluation records are not installed by default and must never be presented as customer research.
+<<<<<<< Updated upstream
 
 Scope assessment: the approved submission dataset excludes nine local-research / Admin Location Intelligence staging tables (fnb_a.graph, fyp_features.buildings_study, popfeat.feat, popfeat.pairs, public.open_buildings, public.planet_osm_line, public.planet_osm_nodes, public.planet_osm_ways, public.psense_edges_undir; 103,526,297 records). Two tables required by active network-feature code (fyp_features.walk_vertices, public.psense_edges; 13,385,786 records) remain pending extraction. This is not a complete replica of the original database and the full installer remains blocked.
 
 ## Database for teammates
 
 GitHub provides source code plus the lightweight resources in `data/spatial/` (`schema.sql`, `install.sql`, `verify_installation.sql`, `README.md`). The 350 numbered SQL files and `data_manifest.csv` are not in GitHub and must be obtained from the owner through a private channel; no authorized download location exists yet. Place them directly in `data/spatial/data/` and `data/spatial/` respectively, preserving filenames. Verify with `.\install-sitewise.ps1 -VerifyDatabasePackage -VerifyDatabaseChecksums` from the repository root. See `docs/DATABASE_SETUP.md` for PostgreSQL/PostGIS/pgRouting creation, restoration, Supabase and launch steps. Do not use `install_reduced_spatial.sql` and `install.sql` on the same database.
+=======
+>>>>>>> Stashed changes

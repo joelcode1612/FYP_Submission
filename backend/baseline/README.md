@@ -21,7 +21,19 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/baseline/08_rls_grants.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/baseline/09_seed_reference.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/baseline/10_tracking_heads.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/baseline/11_verification.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/baseline/12_M2V3.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/baseline/13_qg_recovery_acknowledgements.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/baseline/14_qg_prompt_version_capacity.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/baseline/14b_cq_publication_targets.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f data/spatial/install_reduced_spatial.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/baseline/15_verify_reduced_installation.sql
 ```
+
+`14b_cq_publication_targets.sql` creates `public.cq_publication_targets`, the
+pre-publication respondent target read by PUB-V2-07. It was present in the
+development database and in `data/spatial/schema.sql` but absent from this
+sequence, so a fresh installation reported PUB-V2-07 as UNAVAILABLE and refused
+to save a respondent target. The file is transactional and idempotent.
 
 Dependency order: extensions and schemas first, then functions (needed by table
 CHECK constraints), then tables, constraints/indexes, triggers, policies and

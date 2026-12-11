@@ -10,7 +10,9 @@ import 'package:jaspr/jaspr.dart';
 
 import 'package:sitewise_jaspr_web/core/di/app_locator.dart';
 import 'package:sitewise_jaspr_web/features/assessment/application/assessment_change_bus.dart';
-import 'package:sitewise_jaspr_web/features/assessment/application/readiness_blocker_copy.dart';
+import 'package:sitewise_jaspr_web/features/assessment/application/stage5_publication_readiness.dart';
+import 'package:sitewise_jaspr_web/features/assessment/data/assessment_api.dart'
+    show AssessmentFailure;
 import 'package:sitewise_jaspr_web/features/assessment/data/stage5_collection_api.dart';
 import 'package:sitewise_jaspr_web/features/assessment/data/stage5_composed_api.dart';
 import 'package:sitewise_jaspr_web/features/assessment/data/stage5_composed_questionnaire.dart';
@@ -111,7 +113,8 @@ enum _Phase { loading, ready, stale, blocked, failed }
 enum _ObjectiveScopeState { pending, verified, unavailable }
 
 class _CustomerQuestionnaireStep5State
-    extends State<CustomerQuestionnaireStep5> {
+    extends State<CustomerQuestionnaireStep5>
+    with AssessmentChangeSync<CustomerQuestionnaireStep5> {
   _Phase _phase = _Phase.loading;
   ComposedQuestionnaire? _document;
 
@@ -124,6 +127,14 @@ class _CustomerQuestionnaireStep5State
   void _announce(String reason) {
     final id = component.assessmentId;
     if (id.isEmpty) return;
+    // `publishChange` bumps the bus *and* adopts the revision, so this panel's
+    // own write does not schedule a second verification of what it has just
+    // read. The other listeners (the stage rail, the report gate) still receive
+    // the change.
+    if (changeSyncKey == id) {
+      publishChange(reason: reason);
+      return;
+    }
     AssessmentChangeBus.instance.notify(id, reason: reason);
   }
 
@@ -165,23 +176,45 @@ class _CustomerQuestionnaireStep5State
   // The server's own answer to "what would publishing do", read as the
   // publication principal. Null means "not asked yet", which is different from
   // "asked and refused" and is never rendered as the latter.
-  PublicationReport? _publication;
+  //
+  // Owned by [_reads] rather than by five parallel fields. The read used to be
+  // written straight into this State, so a failed refresh nulled the report
+  // (turning "the last check is out of date" into "this was never checked") and
+  // two triggers in one turn issued two requests whose responses could land out
+  // of order. One reader now owns the request, the ticket and the retained
+  // result; these getters keep every existing render site unchanged.
+  Stage5PublicationReader? _reader;
+
+  Stage5PublicationReader get _reads {
+    final existing = _reader;
+    if (existing != null && identical(existing.port, component.publication)) {
+      return existing;
+    }
+    final created = Stage5PublicationReader(component.publication);
+    _reader = created;
+    return created;
+  }
+
+  Stage5PublicationSnapshot get _snapshot => _reads.snapshot;
+
+  PublicationReport? get _publication => _snapshot.report;
+
   /// True while a publish request is in flight.
   bool _publishing = false;
 
   /// Outcome of the last publish attempt. Kept apart from [_message] on
   /// purpose: a publish refusal is a property of the document's readiness, not
   /// a failure to load it, and must not blank the questionnaire.
-  String? _publishNote;
-  String? _publishCode;
+  String? get _publishNote => _snapshot.message;
+  String? get _publishCode => _snapshot.code;
 
   /// The HTTP status behind [_publishCode], so a refusal can be classified as a
   /// document problem or a deployment problem without parsing the sentence.
-  int? _publishStatus;
+  int? get _publishStatus => _snapshot.status;
 
   /// Why the last publication read or publish was refused, as the screen says
   /// it. Derived from the server's code and status, never asserted locally.
-  PublicationBlock _publishBlock = PublicationBlock.unknown;
+  PublicationBlock get _publishBlock => _snapshot.block;
 
   // -- customer participation (CP-02, CP08-V3) ------------------------------
   //
@@ -189,9 +222,12 @@ class _CustomerQuestionnaireStep5State
   // there is no separate fielding decision to make here. These fields hold the
   // server's read-back of what actually happened: which release is bound, and
   // how many respondents were assigned. Nothing here grants authority locally.
+  //
+  // `_participation` is still read by `_scopeAuthorized` / `_scopeStatusRow`,
+  // which the mounted scientific-authority card uses for the MEASUREMENT and
+  // REPORT_MAPPING scopes. Its two message fields were removed with the
+  // unmounted respondent-access section that was their only reader.
   Map<String, dynamic>? _participation;
-  String? _participationNote;
-  String? _participationCode;
   bool _participationBusy = false;
 
   /// CP08: distribution status read from the server. Counts are never summed on
@@ -202,9 +238,6 @@ class _CustomerQuestionnaireStep5State
   String? _distributionNote;
   int _distributionTicket = 0;
   String? _distributionCampaignId;
-
-  String _inviteEmail = '';
-  String? _inviteNote;
 
   // CP-01: measurement and report mapping are two further owner decisions in
   // the same authority ledger. None of them grants report admission.
@@ -348,12 +381,12 @@ class _CustomerQuestionnaireStep5State
   /// slower one won. Each resource now has its own monotonic ticket, and a
   /// response is applied only if it is still the newest one for that resource.
   int _collectionTicket = 0;
-  int _publicationTicket = 0;
   int _reportEligibilityTicket = 0;
 
   @override
   void initState() {
     super.initState();
+    attachChangeSyncTo(component.assessmentId);
     _load();
   }
 
@@ -362,11 +395,60 @@ class _CustomerQuestionnaireStep5State
     super.didUpdateComponent(oldComponent);
     if (oldComponent.assessmentId != component.assessmentId ||
         oldComponent.m2AssessmentId != component.m2AssessmentId) {
+      attachChangeSyncTo(component.assessmentId);
       _expanded.clear();
       _previewOpen = false;
       _previewIndex = 0;
       _document = null;
       _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    detachChangeSync();
+    super.dispose();
+  }
+
+  /// Automatic synchronisation for the publication checklist (CP05).
+  ///
+  /// The screen previously learned about a change only by being remounted: an
+  /// owner who confirmed the Stage 4 pool, saved a respondent target or published
+  /// from another surface kept reading the verdict from before that write until
+  /// they reloaded the page. The bus already exists for exactly this, and the
+  /// mixin collapses a burst into one trailing read, so five quick writes cost
+  /// one verification rather than five.
+  ///
+  /// Only publication-relevant scopes are re-read. `questions` alone (a tick on
+  /// one question) cannot move a PUB-V2 requirement, so it is ignored rather
+  /// than paying for a verification that will return the same seven rows.
+  @override
+  Future<void> onAssessmentChanged() => _refreshFromChange('');
+
+  @override
+  Future<void> onAssessmentChangedFor(String reason) =>
+      _refreshFromChange(reason);
+
+  Future<void> _refreshFromChange(String reason) async {
+    if (!mounted) return;
+    final m2Id = _m2Id;
+    // Nothing to verify against yet: the page load in progress owns the reads.
+    if (m2Id == null) return;
+    final scopes = scopesFor(reason);
+    const relevant = <ChangeScope>{
+      ChangeScope.release,
+      ChangeScope.pool,
+      ChangeScope.record,
+      ChangeScope.collection,
+      ChangeScope.routing,
+    };
+    if (reason.isNotEmpty && !scopes.any(relevant.contains)) return;
+    await _loadPublication(m2Id, _loadRequest);
+    if (!mounted) return;
+    // A target save moves the collection figures as well as PUB-V2-07, and a
+    // publication moves the release. Both are cheap reads of one endpoint each.
+    if (scopes.contains(ChangeScope.collection)) {
+      await _loadPublicationTarget(m2Id, _loadRequest);
     }
   }
 
@@ -472,9 +554,8 @@ class _CustomerQuestionnaireStep5State
       // one is read; keeping it would show one assessment's release id under
       // another assessment's heading.
       _m2Id = null;
-      _publication = null;
-      _publishNote = null;
-      _publishCode = null;
+      _reads.reset();
+      _checkingPublication = false;
       // Same reasoning for the collection: a target and a progress count belong
       // to one campaign and must not be carried across a reload.
       _collection = null;
@@ -543,6 +624,18 @@ class _CustomerQuestionnaireStep5State
       // reading before the composition gate: a stale declaration must not
       // hide what is in force.
       unawaited(_loadRouting(m2Id, request));
+      // Publication readiness is the sixth independent read, and it is started
+      // here rather than after composition on purpose (CP04). The publication
+      // preview route takes only the M2 id and the owner, so it does not need
+      // the composed document — but the old code called it after the
+      // composition gate, which meant a stale declaration, an unreadable
+      // assessment or a revision mismatch returned *before* the checklist was
+      // ever requested. The checklist then had nothing to show in exactly the
+      // states where the owner most needs to know what is outstanding.
+      //
+      // The future is held so the later participation read can wait for this
+      // same request instead of issuing a second one.
+      final publicationRead = _loadPublication(m2Id, request);
       // The execution contract is the third independent read: it describes the
       // adopted policy and its blockers, not the composed document's readiness.
       _executionContract = null;
@@ -648,11 +741,12 @@ class _CustomerQuestionnaireStep5State
 
       unawaited(_loadObjectiveScope(m2Id, confirmationId, _contextId, request));
 
-      // Publication readiness, asked after the document is shown rather than
-      // before: the questionnaire is the reason the reader is here, and a
-      // publication service that is down must not hide it. The failure is
-      // recorded on the publish card only.
-      await _loadPublication(m2Id, request);
+      // Publication readiness was requested before the composition gate (see
+      // above) and is awaited here only because participation needs the
+      // campaign id a published report carries. Awaiting the same future costs
+      // no second request.
+      await publicationRead;
+      if (!mounted || request != _loadRequest) return;
 
       // CP-02: customer participation is a separate authority from publication,
       // so it is read after the campaign is known and never inferred from a
@@ -901,20 +995,22 @@ class _CustomerQuestionnaireStep5State
 
   /// One preparation line, read only from the composed document and its server
   /// binding. A publication-service refusal is never allowed to change this.
+  ///
+  /// This line answers a **different question** from the publication checklist:
+  /// whether the *composition* is complete and current for this revision. It
+  /// used to also re-derive the publication verdict — `publicationReady` ANDed
+  /// the seven requirements into this sentence — which made two displays of one
+  /// verdict that could disagree, and rendered "requires action" beside a
+  /// successful publication. Publication readiness is now reported only by the
+  /// checklist, which is the authoritative PUB-V2 response.
   Component _preparationStatus() {
     final document = _document;
     if (document == null) return const Component.empty();
     final requirements = document.questionnaireReadiness.requirements;
     // The composition deliberately does not answer publication eligibility, so an
     // empty requirement list means "not evaluated here", not "nothing is ready".
-    // When the authoritative verdict has answered, it is the one that decides
-    // this line: otherwise a published questionnaire rendered "requires action"
-    // immediately beside "Successfully published".
-    final publicationReady = _publication?.requirements.isNotEmpty == true &&
-        _publication!.requirements.every((requirement) => requirement.isSatisfied);
-    final satisfied = publicationReady ||
-        (requirements.isNotEmpty &&
-            requirements.every((requirement) => requirement.isSatisfied));
+    final satisfied = requirements.isNotEmpty &&
+        requirements.every((requirement) => requirement.isSatisfied);
     final staleBinding = _preparationIdentityStale;
     return div(
       classes: 'cqr-prep',
@@ -1260,17 +1356,21 @@ class _CustomerQuestionnaireStep5State
 
   // ----------------------------------------------------------------- aside
 
-  /// One compact publication card. The questionnaire stays visible while a
-  /// targeted status check is in flight, and no stale verdict, error or action
-  /// is shown for the check that is still pending.
+  /// One compact publication card.
+  ///
+  /// **Nothing on this card is hidden by a pending state.** The previous
+  /// version wrapped four sections in `if (!pending)`, where `pending` was
+  /// "checking or publishing". Every refresh therefore removed the checklist,
+  /// the respondent target, the diagnostics and the distribution card from the
+  /// tree and put them back a moment later: the panel collapsed and re-expanded
+  /// under the pointer, and the seven requirements — the one thing the owner is
+  /// looking at while a verification runs — disappeared precisely then. Busy
+  /// state is now reported *inside* each section instead.
   Component _aside() {
     final document = _document;
     final report = _publication;
     final published = report != null &&
         (report.isAlreadyPublished || report.receiptVerified);
-    final checking = _checkingPublication;
-    final publishing = _publishing;
-    final pending = checking || publishing;
 
     return aside(
       classes: 'cqr-rail',
@@ -1283,52 +1383,57 @@ class _CustomerQuestionnaireStep5State
               Component.text(_publishStateLabel()),
             ]),
           ]),
-          if (checking)
-            loadingState(
-              'Checking publication status…',
-              mode: LoadingMode.inline,
-              classes: 'cqr-status-loading',
-            )
-          else if (publishing)
+          // The verdict and the control. The busy announcement sits here rather
+          // than replacing the whole card, so the rows below stay put.
+          if (_publishing)
             loadingState(
               'Publishing questionnaire…',
               mode: LoadingMode.inline,
               classes: 'cqr-status-loading',
             )
-          else ...[
-            if (published)
-              div(classes: 'cqr-pad', [
-                p([Component.text(_publishCaption(document))]),
-              ])
-            else if (_publishAvailable)
-              div(classes: 'cqr-gate__act', [
-                p([Component.text(_publishCaption(document))]),
-                button(
-                  classes: 'cq-publish',
-                  attributes: const {'type': 'button'},
-                  events: events(onClick: _publish),
-                  [Component.text('Publish Questionnaire')],
-                ),
-              ])
-            else
-              div(classes: 'cqr-pad', [
-                p([Component.text(_publishCaption(document))]),
-              ]),
-            if (_m2Id != null)
+          else if (published)
+            div(classes: 'cqr-pad', [
+              p([Component.text(_publishCaption(document))]),
+            ])
+          else if (_publishAvailable)
+            div(classes: 'cqr-gate__act', [
+              p([Component.text(_publishCaption(document))]),
               button(
-                classes: 'cq-secondary cqr-status-refresh',
+                classes: 'cq-publish',
                 attributes: const {'type': 'button'},
-                events: events(
-                  onClick: () => _refreshPublicationStatus(),
-                ),
-                [Component.text('Refresh Status')],
+                events: events(onClick: _publish),
+                [Component.text('Publish Questionnaire')],
               ),
-          ],
-          if (!pending) _publicationRequirementsCard(),
-          if (!pending) _respondentTargetSection(published),
-          if (!pending) _publicationDiagnosticsCard(),
-          if (!pending && published) _distributionStatusCard(),
-          if (!pending && published) _scientificAuthorityCard(),
+            ])
+          else
+            div(classes: 'cqr-pad', [
+              p([Component.text(_publishCaption(document))]),
+            ]),
+          if (_m2Id != null)
+            button(
+              classes: 'cq-secondary cqr-status-refresh',
+              attributes: {
+                'type': 'button',
+                if (_checkingPublication) 'disabled': '',
+              },
+              events: events(
+                onClick: _checkingPublication
+                    ? null
+                    : () => _refreshPublicationStatus(),
+              ),
+              [
+                Component.text(
+                  _checkingPublication
+                      ? 'Checking publication status…'
+                      : 'Refresh Status',
+                ),
+              ],
+            ),
+          _publicationRequirementsCard(),
+          _respondentTargetSection(published),
+          _publicationDiagnosticsCard(),
+          if (published) _distributionStatusCard(),
+          if (published) _scientificAuthorityCard(),
         ]),
       ],
     );
@@ -1336,79 +1441,152 @@ class _CustomerQuestionnaireStep5State
 
   /// The seven PUB-V2 requirements, exactly as the backend verified them.
   ///
-  /// This replaces a checklist that was assembled from the composed document's
-  /// own requirement list — a different question, answered by a different
-  /// engine, which is why the panel could show "no blocking requirements" beside
-  /// a publish that refused. The rows, their order, their statuses and the count
-  /// all come from one response; nothing here decides whether a requirement is
-  /// met.
+  /// This is the **single** publication readiness display. It replaces a
+  /// checklist assembled from the composed document's own requirement list — a
+  /// different question answered by a different engine, which is why the panel
+  /// could show "no blocking requirements" beside a publish that refused — and
+  /// it absorbs the flat blocker list that used to sit under the diagnostics
+  /// repeating the same sentences (the backend derives both from one list).
   ///
-  /// Rendered whenever a publication report exists. When the report could not be
-  /// read at all, the absence is stated rather than shown as seven passes.
+  /// The rows, their order, their statuses, their reasons and the count all come
+  /// from one response; nothing here decides whether a requirement is met.
+  ///
+  /// Rendered whenever a report exists, **including while a refresh or a publish
+  /// is in flight** (CP04). When no report has been read the absence is stated
+  /// rather than shown as seven passes.
   Component _publicationRequirementsCard() {
     final report = _publication;
-    if (report == null) {
-      return div(classes: 'cqr-pubreq cqr-pubreq--absent', [
-        p([
-          Component.text(
-            _publishNote ??
-                'Publication requirements have not been verified yet. '
-                    'Use Refresh verification to check them.',
+    final progress = stage5ChecklistProgress(report);
+    final rows = stage5ChecklistRows(report);
+    final stale = _snapshot.stale;
+
+    return section(
+      classes: 'cqr-pubreq${stale ? ' is-stale' : ''}',
+      attributes: const {'aria-label': 'Publication requirements'},
+      [
+        div(classes: 'cqr-pubreq__head', [
+          h4([Component.text('Publication requirements')]),
+          span(
+            classes:
+                'cqr-pubreq__count'
+                '${progress.complete ? ' is-complete' : ''}',
+            attributes: {'role': 'status'},
+            [Component.text(progress.label)],
           ),
         ]),
-      ]);
-    }
-    final satisfied = report.requirementsSatisfied;
-    final total = report.requirementsTotal;
-    return section(classes: 'cqr-pubreq', [
-      div(classes: 'cqr-pubreq__head', [
-        h4([Component.text('Publication requirements')]),
-        span(
-          classes:
-              'cqr-pubreq__count'
-              '${satisfied == total ? ' is-complete' : ''}',
-          attributes: {'role': 'status'},
-          [Component.text(report.requirements.isEmpty ? 'Not verified' : '$satisfied of $total satisfied')],
+        // The progress indicator is always present, so the card does not change
+        // height when the count moves.
+        div(
+          classes: 'cqr-pubreq__progress',
+          attributes: {
+            'role': 'progressbar',
+            'aria-valuemin': '0',
+            'aria-valuemax': '${progress.total}',
+            'aria-valuenow': '${progress.satisfied}',
+            'aria-label': 'Publication requirements satisfied',
+          },
+          [
+            div(
+              classes: 'cqr-pubreq__progress-fill',
+              attributes: {'style': 'width: ${progress.percent}%'},
+              const [],
+            ),
+          ],
         ),
-      ]),
-      if (report.requirements.isEmpty)
-        p(classes: 'cqr-pubreq__note', [
-          Component.text(
-            'The server did not return the requirement detail for this '
-            'response. Refresh verification to read it again.',
-          ),
-        ])
-      else
-        div(classes: 'cqr-pubreq__list', [
-          for (final requirement in report.requirements)
-            _requirementRow(requirement),
-        ]),
-    ]);
+        if (stale)
+          p(classes: 'cqr-pubreq__stale', [
+            Component.text(
+              'These results are out of date. The last verification was at '
+              '${report?.verifiedAt ?? 'an earlier time'} and the latest refresh '
+              'failed${_publishNote == null ? '' : ': $_publishNote'}. '
+              'Nothing here is being reported as newly satisfied until it is '
+              'verified again.',
+            ),
+          ])
+        else if (_checkingPublication)
+          p(classes: 'cqr-pubreq__refreshing', [
+            Component.text(
+              'Refreshing verification… the results below are the previous '
+              'check and stay visible until the new one arrives.',
+            ),
+          ]),
+        if (report == null)
+          p(classes: 'cqr-pubreq__note', [
+            Component.text(
+              _publishNote ??
+                  'Publication requirements have not been verified yet. '
+                      'Use Refresh Status to check them.',
+            ),
+          ])
+        else if (rows.isEmpty)
+          p(classes: 'cqr-pubreq__note', [
+            Component.text(
+              'The server did not return the requirement detail for this '
+              'response. Refresh Status to read it again.',
+            ),
+          ])
+        else
+          div(classes: 'cqr-pubreq__list', [
+            for (final row in rows) _requirementRow(row),
+          ]),
+      ],
+    );
   }
 
-  /// One requirement row. The badge is blue when satisfied and neutral
-  /// otherwise: a satisfied requirement is a completion indicator, not a
-  /// warning, and an unavailable one is neither.
-  Component _requirementRow(PublicationRequirement requirement) {
-    final satisfied = requirement.isSatisfied;
+  /// One requirement row.
+  ///
+  /// The badge is a blue tick when satisfied and a neutral number otherwise: a
+  /// satisfied requirement is a completion indicator, not a warning, and an
+  /// unavailable one is neither. The row carries the server's status, its
+  /// failure reason and the action that clears it, so the owner never has to
+  /// open the diagnostics to find out what to do.
+  Component _requirementRow(Stage5ChecklistRow row) {
+    final satisfied = row.satisfied;
+    final action = row.action;
+    final reason = row.failureReason;
+    final questions = row.affectedQuestionIds;
     return div(
       classes:
           'cqr-pubreq__row'
           '${satisfied ? ' is-satisfied' : ''}'
-          '${requirement.isUnavailable ? ' is-unavailable' : ''}',
-      attributes: {'data-requirement': requirement.id},
+          '${row.unavailable ? ' is-unavailable' : ''}'
+          '${row.notVerified ? ' is-not-verified' : ''}',
+      attributes: {
+        'data-requirement': row.id,
+        'data-status': row.requirement.status,
+      },
       [
-        span(classes: 'cqr-pubreq__badge', [
-          Component.text(requirement.ordinal),
-        ]),
+        span(
+          classes: 'cqr-pubreq__badge',
+          attributes: {'aria-hidden': 'true'},
+          [
+            if (satisfied)
+              const Icon('check', size: 'sm')
+            else
+              Component.text(row.ordinal),
+          ],
+        ),
         div(classes: 'cqr-pubreq__copy', [
-          strong([Component.text(requirement.name)]),
+          strong([Component.text(row.name)]),
           span(classes: 'cqr-pubreq__status', [
-            Component.text('${requirement.id} · ${requirement.statusLabel}'),
+            Component.text('${row.id} · ${row.statusLabel}'),
           ]),
-          if (!satisfied && requirement.correctiveAction.isNotEmpty)
+          if (reason != null)
+            span(classes: 'cqr-pubreq__reason', [
+              Component.text(reason),
+            ]),
+          if (action != null)
             span(classes: 'cqr-pubreq__action', [
-              Component.text(requirement.correctiveAction),
+              Component.text(action),
+            ]),
+          if (!satisfied && questions.isNotEmpty)
+            span(classes: 'cqr-pubreq__questions', [
+              Component.text(
+                questions.length == 1
+                    ? 'Question ${questions.first}'
+                    : '${questions.length} questions affected: '
+                          '${questions.join(', ')}',
+              ),
             ]),
         ]),
       ],
@@ -1541,14 +1719,11 @@ class _CustomerQuestionnaireStep5State
         events: {'click': (_) => setState(() => _diagnosticsOpen = !_diagnosticsOpen)},
         [
           Component.text('Publication diagnostics'),
+          // No count here: "3 outstanding" was a third display of a figure the
+          // checklist above already states as "4 of 7 completed", and the two
+          // could disagree while a refresh was in flight.
           span(classes: 'cqr-pubdiag__count', [
-            Component.text(
-              report == null || report.requirements.isEmpty
-                  ? 'Not verified'
-                  : outstanding.isEmpty && report.publicationEligible == true
-                  ? 'All requirements satisfied'
-                  : '${outstanding.length} outstanding',
-            ),
+            Component.text(report?.verifiedAt ?? 'Technical detail'),
           ]),
         ],
       ),
@@ -1577,21 +1752,18 @@ class _CustomerQuestionnaireStep5State
             for (final requirement in outstanding)
               _requirementDiagnostic(requirement),
           _diagnosticIdentity(report),
-          if (report.publicationBlockers.isNotEmpty) _legacyBlockerList(report),
+          // The flat blocker list that used to be rendered here was removed:
+          // the backend derives it from the same seven rows (`decide()` copies
+          // each row's `explanation` into `blockers[].message` and its first
+          // reason code into `blockers[].code`), so every sentence in it was a
+          // verbatim second copy of a row above. Its per-question detail is now
+          // attributed to the row by `PublicationBlocker.requirement` and shown
+          // there, where the owner is already looking.
           div(classes: 'cqr-pubdiag__actions', [
-            button(
-              classes: 'cq-secondary',
-              attributes: const {'type': 'button'},
-              events: events(
-                onClick: () {
-                  final id = _m2Id;
-                  if (id != null) {
-                    unawaited(_loadPublication(id, _loadRequest));
-                  }
-                },
-              ),
-              [Component.text('Refresh verification')],
-            ),
+            // "Refresh verification" was removed: it called the same preview
+            // route as "Refresh Status" in the card head, so two controls did
+            // one job. The single control stays where it is visible without
+            // opening this disclosure.
             button(
               classes: 'cq-secondary',
               attributes: const {'type': 'button'},
@@ -1620,7 +1792,14 @@ class _CustomerQuestionnaireStep5State
     ]);
   }
 
-  /// One outstanding requirement, with every field the acceptance list names.
+  /// One outstanding requirement, with the fields the checklist row does not
+  /// carry.
+  ///
+  /// The row above already shows the name, the status, the explanation and the
+  /// corrective action, so repeating them here would be a second copy of the
+  /// same sentence in a disclosure the owner has to open to reach it. What is
+  /// genuinely additional is the machine detail: the reason codes, the expected
+  /// and observed conditions, the policy ids, and who is expected to act.
   Component _requirementDiagnostic(PublicationRequirement requirement) =>
       div(classes: 'cqr-pubdiag__item', [
         div(classes: 'cqr-pubdiag__head', [
@@ -1648,8 +1827,6 @@ class _CustomerQuestionnaireStep5State
           ),
         if (requirement.policyIds.isNotEmpty)
           _diagnosticRow('Policy', requirement.policyIds.join(', ')),
-        if (requirement.correctiveAction.isNotEmpty)
-          _diagnosticRow('Required action', requirement.correctiveAction),
         _diagnosticRow('Raised by', requirement.ownerActionLabel),
       ]);
 
@@ -1675,34 +1852,6 @@ class _CustomerQuestionnaireStep5State
       _diagnosticRow('Correlation id', report.correlationId ?? '—'),
     ],
   );
-
-  /// The legacy blocker list, kept because it carries per-question detail the
-  /// requirement rows summarise.
-  Component _legacyBlockerList(PublicationReport report) =>
-      div(classes: 'cqr-blockers', [
-        for (final blocker in report.publicationBlockers)
-          div(classes: 'cqr-blockers__item', [
-            _blockerCard(
-              explainReadinessBlocker(
-                blocker.code,
-                questionIds: [
-                  for (final item in blocker.items)
-                    if ((item.questionId ?? '').isNotEmpty) item.questionId!,
-                ],
-              ),
-              questionIds: [
-                for (final item in blocker.items)
-                  if ((item.questionId ?? '').isNotEmpty) item.questionId!,
-              ],
-            ),
-            // The human-readable explanation is not a substitute for the exact
-            // machine code: the acceptance list requires the reason code that the
-            // backend returned, and its per-item codes, to be visible here.
-            _diagnosticRow('Blocker code', blocker.code),
-            for (final item in blocker.items)
-              if (item.code.isNotEmpty) _diagnosticRow('Item code', item.code),
-          ]),
-      ]);
 
   /// The simplified post-publication surface: one respondent target, the
   /// server-derived completion figures, one progress bar and one report action.
@@ -1771,7 +1920,7 @@ class _CustomerQuestionnaireStep5State
             'aria-invalid': (_targetValidation != null).toString(),
             if (locked) 'disabled': '',
           },
-          events: events<String>(onInput: _editTarget),
+          events: events<num>(onInput: _editTarget),
         ),
         button(
           classes: 'cq-candidate__set',
@@ -1864,7 +2013,7 @@ class _CustomerQuestionnaireStep5State
             'aria-invalid': (_targetValidation != null).toString(),
             if (locked) 'disabled': '',
           },
-          events: events<String>(onInput: _editTarget),
+          events: events<num>(onInput: _editTarget),
         ),
         button(
           classes: 'cq-candidate__set',
@@ -1919,151 +2068,6 @@ class _CustomerQuestionnaireStep5State
     ],
   );
 
-  /// CP-02 / CP08-V3: the distribution outcome, and the controls that change it.
-  ///
-  /// Publication writes a release *and* authorises distribution of it. This
-  /// card therefore reports what the server did, and offers only the two
-  /// actions that still exist: invite one more respondent, or revoke
-  /// distribution for this release.
-  // Retained as a backend capability adapter for a future dedicated access
-  // surface. The simplified Stage 5 does not mount it.
-  // ignore: unused_element
-  Component _participationSection(bool published) {
-    if (!published) return const Component.empty();
-    final campaignId = _publication?.campaignId;
-    if (campaignId == null) return const Component.empty();
-    final state = _participation;
-    final authorized = state?['fielding_authorized'] == true;
-    final blockers = state?['fielding_blockers'];
-    return details(classes: 'cqr-participation', [
-      summary(classes: 'cqr-ready__summary', [
-        Component.text('Respondent access'),
-        span(classes: 'cqr-ready__count', [
-          Component.text(authorized ? 'Distributed' : 'Not distributed'),
-        ]),
-      ]),
-      div(classes: 'cqr-pad cqr-participation__body', [
-        p([
-          Component.text(
-            authorized
-                ? 'Invited customers can answer this published questionnaire.'
-                : 'Distribution has not completed for this questionnaire. '
-                      'Publishing distributes it automatically; retry if the '
-                      'assignment did not finish.',
-          ),
-        ]),
-        if (blockers is List && blockers.isNotEmpty)
-          p(classes: 'cqr-participation__blockers', [
-            Component.text('Remaining requirements: ${blockers.join(', ')}'),
-          ]),
-        if (_participationNote != null)
-          p(classes: 'cqr-participation__note', [
-            Component.text(_participationNote!),
-          ]),
-        if (_participationCode != null)
-          p(classes: 'cqr-participation__code', [
-            Component.text(_participationCode!),
-          ]),
-        if (_distribution != null) ...[
-          h4([Component.text('Distribution')]),
-          p([
-            Component.text(
-              '${_distribution!['counts']?['distributed'] ?? 0} assigned · '
-              '${_distribution!['counts']?['respondents'] ?? 0} started · '
-              'target ${_distribution!['counts']?['target'] ?? '—'}',
-            ),
-          ]),
-          if (_distribution!['fielding'] == 'REVOKE')
-            p(classes: 'cqr-participation__note', [
-              Component.text(
-                'Distribution was revoked for this questionnaire. Retrying '
-                'does not re-authorise it; publish a new release instead.',
-              ),
-            ])
-          else if (_distribution!['fielding'] != 'AUTHORIZE')
-            p(classes: 'cqr-participation__note', [
-              Component.text(
-                'Distribution has not completed. Retry to assign the '
-                'remaining eligible respondents.',
-              ),
-            ]),
-          button(
-            classes: 'cq-secondary',
-            attributes: {
-              'type': 'button',
-              if (_distributionBusy) 'disabled': '',
-            },
-            events: events(
-              onClick: _distributionBusy
-                  ? null
-                  : () => _retryDistribution(campaignId),
-            ),
-            [
-              Component.text(
-                _distributionBusy ? 'Retrying…' : 'Retry Distribution',
-              ),
-            ],
-          ),
-        ],
-        // CP08-V3: there is no privacy-terms editor and no authorisation
-        // checkbox here. Publishing the questionnaire authorises distribution
-        // of that release, so the only owner actions left are the ones that
-        // change distribution after the fact.
-        h4([Component.text('Invite a customer')]),
-        div(classes: 'cqr-participation__invite', [
-          input(
-            attributes: {
-              'type': 'email',
-              'value': _inviteEmail,
-              'aria-label': 'Customer email address',
-              'placeholder': 'customer@example.com',
-            },
-            events: events<String>(
-              onInput: (value) => setState(() => _inviteEmail = value),
-            ),
-          ),
-          button(
-            classes: 'cq-secondary',
-            attributes: {
-              'type': 'button',
-              if (_participationBusy) 'disabled': '',
-            },
-            events: events(
-              onClick: _participationBusy
-                  ? null
-                  : () => _inviteRespondent(campaignId),
-            ),
-            [Component.text('Invite')],
-          ),
-        ]),
-        if (_inviteNote != null)
-          p(classes: 'cqr-participation__note', [
-            Component.text(_inviteNote!),
-          ]),
-        button(
-          classes: 'cq-secondary',
-          attributes: {
-            'type': 'button',
-            if (_participationBusy) 'disabled': '',
-          },
-          events: events(
-            onClick: _participationBusy
-                ? null
-                : () => _revokeFielding(campaignId),
-          ),
-          [Component.text('Revoke customer participation')],
-        ),
-        // CP-01: scientific acceptance and report mapping are separate
-        // authorizations. They are shown even while fielding is held, because
-        // their absence is a legitimate blocker rather than a UI error.
-        //
-        // CP-R03 (F04): the markup moved to `_scientificAuthorityCard`, which
-        // is also mounted in the publication rail. Keeping one implementation
-        // is what stops the mounted copy from drifting away from this one.
-        _scientificAuthorityCard(),
-      ]),
-    ]);
-  }
 
   bool _scopeAuthorized(String scope) =>
       ((_participation?['scopes'] as Map?)?[scope] as Map?)?['authorized'] ==
@@ -2101,31 +2105,44 @@ class _CustomerQuestionnaireStep5State
 
   // --------------------------------------------------------------- helpers
 
-  /// The single state label the publish card reads. Publication-service
-  /// availability and questionnaire preparation are deliberately separate.
+  /// The single state label the publish card reads.
+  ///
+  /// Derived from [stage5PublishGate] — the same value that opens the button and
+  /// writes the caption — so the three can no longer disagree. Publication-
+  /// service availability and questionnaire preparation stay separate axes.
+  ///
+  /// This label states the **publish verdict**, never the completion count: the
+  /// count belongs to the checklist header, and showing "5 of 7 completed" here
+  /// as well put the same figure in two places on one card.
   String _publishStateLabel() {
-    if (_publishing) return 'Publishing…';
-    if (_checkingPublication) return 'Checking publication status…';
-    if (_publishNote != null || _publishCode != null) {
-      return switch (_publishBlock) {
-        PublicationBlock.stalePreview => 'Questionnaire revision changed',
-        PublicationBlock.document => 'Publication requirements unresolved',
-        PublicationBlock.unauthenticated => 'Sign in again',
-        PublicationBlock.ownership => 'Assessment access unavailable',
-        _ => 'Publication service unavailable',
-      };
+    final gate = _gate;
+    if (_publishCode != null || _publishNote != null) {
+      // A refusal names its own cause more precisely than the gate can.
+      switch (_publishBlock) {
+        case PublicationBlock.stalePreview:
+          return 'Questionnaire revision changed';
+        case PublicationBlock.document:
+          return 'Not publishable';
+        case PublicationBlock.unauthenticated:
+          return 'Sign in again';
+        case PublicationBlock.ownership:
+          return 'Assessment access unavailable';
+        case PublicationBlock.unknown:
+          break;
+        case PublicationBlock.unavailable:
+          return 'Publication service unavailable';
+      }
     }
-    final report = _publication;
-    if (report == null) return 'Checking publication status…';
-    if (report.isAlreadyPublished || report.receiptVerified) {
-      return 'Successfully published';
-    }
-    if (report.isPublishable) return 'Ready to publish';
-    if (report.requirements.isNotEmpty) {
-      return '${report.requirementsSatisfied} of '
-          '${report.requirementsTotal} requirements satisfied';
-    }
-    return 'Publication requirements unresolved';
+    return switch (gate) {
+      Stage5PublishGate.publishing => 'Publishing…',
+      Stage5PublishGate.checking => 'Checking publication status…',
+      Stage5PublishGate.stale => 'Verification out of date',
+      Stage5PublishGate.published => 'Successfully published',
+      Stage5PublishGate.ready => 'Ready to publish',
+      Stage5PublishGate.blocked => 'Not publishable',
+      Stage5PublishGate.unavailable => 'Publication service unavailable',
+      Stage5PublishGate.unverified => 'Not verified yet',
+    };
   }
 
   /// The copyable diagnostic report: the seven requirements, the server's
@@ -2188,65 +2205,23 @@ class _CustomerQuestionnaireStep5State
     });
   }
 
-  /// One blocker, stated in the owner's terms.
-  ///
-  /// The server's own sentence is deliberately not repeated here: the publish
-  /// card already shows it, and a second copy would read as two findings.
-  Component _blockerCard(
-    ReadinessBlockerCopy copy, {
-    List<String> questionIds = const [],
-  }) => div(classes: 'cqr-blocker', [
-    div(classes: 'cqr-blocker__head', [
-      strong([Component.text(copy.title)]),
-      span(classes: 'cqr-blocker__code', [Component.text(copy.code)]),
-    ]),
-    if (!copy.explained)
-      p(classes: 'cqr-blocker__flag', [
-        Component.text(
-          'This build has no explanation recorded for this code. It is shown '
-          'exactly as the server returned it.',
-        ),
-      ]),
-    div(classes: 'cqr-blocker__row', [
-      span(classes: 'cqr-blocker__k', [Component.text('What is incomplete')]),
-      span(classes: 'cqr-blocker__v', [Component.text(copy.incomplete)]),
-    ]),
-    div(classes: 'cqr-blocker__row', [
-      span(classes: 'cqr-blocker__k', [Component.text('What it affects')]),
-      span(classes: 'cqr-blocker__v', [Component.text(copy.affects)]),
-    ]),
-    div(classes: 'cqr-blocker__row', [
-      span(classes: 'cqr-blocker__k', [Component.text('What to do next')]),
-      span(classes: 'cqr-blocker__v', [Component.text(copy.nextStep)]),
-    ]),
-    if (questionIds.isNotEmpty)
-      div(classes: 'cqr-blocker__row', [
-        span(classes: 'cqr-blocker__k', [Component.text('Questions')]),
-        span(classes: 'cqr-blocker__v', [
-          Component.text(questionIds.join(', ')),
-        ]),
-      ]),
-  ]);
-
   /// True when the server says this questionnaire can be published now.
   ///
-  /// Two conditions, both answered by the server rather than by this component:
-  /// the document is publishable (nothing in it is unauthorised), and the
-  /// publication report admits at least one authorised question. The previous
-  /// version also required a locally typed candidate target and a hard-coded
-  /// `false` "endpoint wired" flag, which is why the control could never open
-  /// (DD-096).
-  bool get _publishAvailable {
-    final report = _publication;
-    return !_publishing &&
-        !_checkingPublication &&
-        _publishCode == null &&
-        _publishNote == null &&
-        report != null &&
-        !report.isAlreadyPublished &&
-        !report.receiptVerified &&
-        report.isPublishable;
-  }
+  /// The verdict comes from [stage5PublishGate], which is also what the header
+  /// label and the caption read, so the button can no longer be enabled while
+  /// the sentence beside it says the document is not publishable. The gate is
+  /// deliberately not `ready` when a retained report is stale: an outdated
+  /// "publishable" is not permission to write.
+  bool get _publishAvailable => stage5PublishAllowed(_gate);
+
+  Stage5PublishGate get _gate => stage5PublishGate(
+    report: _publication,
+    stale: _snapshot.stale,
+    checking: _checkingPublication,
+    publishing: _publishing,
+    failed: _publishCode != null || _publishNote != null,
+    block: _publishBlock,
+  );
 
   /// The server's publication decision is the single authority for this
   /// control: the button and the caption beneath it must never disagree.
@@ -2270,7 +2245,12 @@ class _CustomerQuestionnaireStep5State
     if (_publishing) {
       return 'Please wait while this questionnaire version is published.';
     }
-    if (_checkingPublication) {
+    if (_snapshot.stale) {
+      return 'The last verification could not be refreshed, so this verdict is '
+          'out of date and publishing is paused until it is re-read. Use '
+          'Refresh Status.';
+    }
+    if (_checkingPublication && _publication == null) {
       return 'Checking whether this version can be published.';
     }
     if (_publishCode != null) return _publishCaptionForCode(_publishCode!);
@@ -2289,11 +2269,12 @@ class _CustomerQuestionnaireStep5State
       return 'Publication could not be verified. Check publication status before trying again.';
     }
     if (!report.isPublishable) {
+      // No count here. The checklist header states it once; repeating it in the
+      // caption put the same figure in three places on one card. The direction
+      // is "below" because that is where the rows actually are.
       if (report.requirements.isNotEmpty) {
-        return '${report.requirementsSatisfied} of '
-            '${report.requirementsTotal} publication requirements are '
-            'satisfied. The outstanding ones are listed below with the action '
-            'that clears each.';
+        return 'Resolve the outstanding requirements below. Each row names the '
+            'action that clears it.';
       }
       return 'Resolve the questionnaire requirements below, then check publication status again.';
     }
@@ -2327,20 +2308,6 @@ class _CustomerQuestionnaireStep5State
     };
   }
 
-  /// Fielding is a separate axis from publication, and the report answers it.
-  ///
-  /// A published instrument that is not authorised for production fielding is
-  /// exactly the state both releases in this build are in, so it must read as
-  /// "published but not servable" rather than as a bare success.
-  // ignore: unused_element
-  String _fieldingNote(PublicationReport report) {
-    if (report.productionFieldingAuthorized) {
-      return ' Respondents can answer this questionnaire.';
-    }
-    return ' Distribution runs automatically after publishing. If it did not '
-        'finish, retry it from Respondent access.';
-  }
-
   // -- candidate target -------------------------------------------------------
 
   /// Smallest and largest candidate target. The upper bound is a ceiling on the
@@ -2351,61 +2318,47 @@ class _CustomerQuestionnaireStep5State
   /// Validate the draft exactly; never silently clamp or replace invalid input.
   int? _clampCandidate(String raw) => parseRespondentTarget(raw);
 
-  void _editTarget(String value) => setState(() {
-    _candidateDraft = value;
-    _candidateEdited = true;
-    _targetValidation = _clampCandidate(value) == null
-        ? 'Enter a whole number from 1 to 9,999.'
-        : null;
-    _collectionNote = null;
-  });
+  /// Receives a `num`, because a `type="number"` input delivers
+  /// `valueAsNumber`. Declaring this as `String` made the event dispatcher's cast
+  /// throw before the body ran, which is why the typed figure never reached the
+  /// draft and Save persisted the default.
+  void _editTarget(num? value) {
+    final text = respondentTargetDraft(value);
+    setState(() {
+      _candidateDraft = text;
+      _candidateEdited = true;
+      _targetValidation = _clampCandidate(text) == null
+          ? 'Enter a whole number from 1 to 9,999.'
+          : null;
+      _collectionNote = null;
+    });
+  }
 
   /// Asks the publication service what publishing would do. Read-only.
   ///
   /// A failure here is recorded, never thrown: the composed document is already
   /// on screen and is still valid, so an unavailable publication service must
   /// degrade the publish card rather than the page.
+  ///
+  /// The request itself belongs to [_reads], which coalesces a second call made
+  /// while one is in flight and drops a response that a newer request has
+  /// superseded. This method only mirrors the reader's answer into the
+  /// transport flag, so a "Refresh Status" click during the page load costs one
+  /// request rather than two.
   Future<void> _loadPublication(String m2Id, int request) async {
     if (!mounted || request != _loadRequest) return;
-    final ticket = ++_publicationTicket;
-    setState(() => _checkingPublication = true);
+    // A second trigger while one read is in flight awaits the same future, so
+    // the flag is raised by whichever call arrives first and cleared by it.
+    final raised = !_checkingPublication;
+    if (raised) setState(() => _checkingPublication = true);
     try {
-      final result = await component.publication.preview(assessmentId: m2Id);
-      if (!mounted ||
-          request != _loadRequest ||
-          ticket != _publicationTicket) {
-        return;
-      }
-      setState(() {
-        _publication = result.ok ? result.value : null;
-        _publishCode = result.ok ? null : result.failure?.code;
-        _publishStatus = result.ok ? null : result.failure?.status;
-        _publishBlock = result.ok
-            ? PublicationBlock.unknown
-            : publicationBlockFor(
-                status: result.failure?.status,
-                code: result.failure?.code,
-              );
-        _publishNote = result.ok
-            ? null
-            : result.failure?.message ??
-                  'Publication status could not be checked.';
-      });
-    } on Object catch (error) {
-      if (!mounted ||
-          request != _loadRequest ||
-          ticket != _publicationTicket) {
-        return;
-      }
-      setState(() {
-        _publication = null;
-        _publishCode = null;
-        _publishStatus = null;
-        _publishBlock = PublicationBlock.unavailable;
-        _publishNote = 'Publication status could not be checked: $error';
-      });
+      await _reads.read(m2Id);
+      if (!mounted || request != _loadRequest) return;
+      // The retained report (or its absence) and the failure sentence are both
+      // already in the snapshot; this rebuild is what paints them.
+      setState(() {});
     } finally {
-      if (mounted && request == _loadRequest && ticket == _publicationTicket) {
+      if (mounted && request == _loadRequest && raised) {
         setState(() => _checkingPublication = false);
       }
     }
@@ -2418,37 +2371,26 @@ class _CustomerQuestionnaireStep5State
   /// There is no "privacy terms not configured" failure to special-case: the
   /// disclosure is bound from the application configuration, so reading this
   /// authority cannot be blocked by a missing per-campaign decision.
+  ///
+  /// Only `_participation` is kept. Its per-read message fields existed for the
+  /// unmounted respondent-access section; the mounted consumer is the
+  /// scientific-authority card, which reports each scope's own code from the
+  /// payload rather than a read-level sentence.
   Future<void> _loadParticipation(String m2Id, int request) async {
     final campaignId = _publication?.campaignId;
     if (campaignId == null) {
       if (mounted && request == _loadRequest) {
-        setState(() {
-          _participation = null;
-          _participationCode = null;
-          _participationNote = null;
-        });
+        setState(() => _participation = null);
       }
       return;
     }
     try {
       final result = await const Stage5FieldingApi().read(m2Id, campaignId);
       if (!mounted || request != _loadRequest) return;
-      setState(() {
-        _participation = result.ok ? result.value : null;
-        _participationCode = result.ok ? null : result.failure?.code;
-        _participationNote = result.ok
-            ? null
-            : result.failure?.message ??
-                  'Distribution status could not be read.';
-      });
-    } on Object catch (error) {
+      setState(() => _participation = result.ok ? result.value : null);
+    } on Object {
       if (!mounted || request != _loadRequest) return;
-      setState(() {
-        _participation = null;
-        _participationCode = null;
-        _participationNote =
-            'Customer participation authority could not be read: $error';
-      });
+      setState(() => _participation = null);
     }
   }
 
@@ -2710,43 +2652,6 @@ class _CustomerQuestionnaireStep5State
     }
   }
 
-  /// Revoke distribution for this release.
-  ///
-  /// The only fielding decision left on this screen. Authorisation is not a
-  /// control: it is the publish action itself (CP08-V3 CP03). Revocation is
-  /// kept because a distribution that was wrong must be reversible, and because
-  /// an explicit revoke has to outrank a later retry.
-  Future<void> _revokeFielding(String campaignId) async {
-    final m2Id = _m2Id;
-    if (m2Id == null || _participationBusy) return;
-    final manifestHash =
-        _participation?['manifest_hash'] as String? ?? _publication?.manifestHash;
-    setState(() {
-      _participationBusy = true;
-      _participationNote = null;
-    });
-    try {
-      final result = await const Stage5FieldingApi().decide(
-        m2Id,
-        campaignId,
-        manifestHash: manifestHash ?? '',
-        authorize: false,
-      );
-      if (!mounted) return;
-      if (!result.ok) {
-        setState(() {
-          _participationNote =
-              result.failure?.message ?? 'The fielding decision was refused.';
-          _participationCode = result.failure?.code;
-        });
-        return;
-      }
-      _announce('customer-participation-changed');
-      await _loadParticipation(m2Id, _loadRequest);
-    } finally {
-      if (mounted) setState(() => _participationBusy = false);
-    }
-  }
 
   /// CP-01: MEASUREMENT and REPORT_MAPPING use the same ledger and the same
   /// manifest binding as FIELDING, but neither grants report admission.
@@ -2782,31 +2687,6 @@ class _CustomerQuestionnaireStep5State
       });
       if (result.ok) _announce('scientific-authority-changed');
       await _loadParticipation(m2Id, _loadRequest);
-    } finally {
-      if (mounted) setState(() => _participationBusy = false);
-    }
-  }
-
-  Future<void> _inviteRespondent(String campaignId) async {
-    final email = _inviteEmail.trim();
-    if (email.isEmpty || _participationBusy) return;
-    setState(() {
-      _participationBusy = true;
-      _inviteNote = null;
-    });
-    try {
-      final result = await const Stage5FieldingApi().inviteByEmail(
-        campaignId,
-        email,
-      );
-      if (!mounted) return;
-      setState(() {
-        _inviteNote = result.ok
-            ? 'Invited $email. They will see this questionnaire in Surveys on '
-                  'their next refresh.'
-            : result.failure?.message ?? 'The invitation was refused.';
-        if (result.ok) _inviteEmail = '';
-      });
     } finally {
       if (mounted) setState(() => _participationBusy = false);
     }
@@ -3100,10 +2980,9 @@ class _CustomerQuestionnaireStep5State
     final request = _loadRequest;
     setState(() {
       _publishing = true;
-      _publishNote = null;
-      _publishCode = null;
-      _publishStatus = null;
-      _publishBlock = PublicationBlock.unknown;
+      // Clears the previous refusal but keeps the verified report: the write is
+      // a new attempt against the same document, not a new document.
+      _reads.clearRefusal();
     });
     try {
       // The binding is the previewed report: the server refuses to publish a
@@ -3121,23 +3000,17 @@ class _CustomerQuestionnaireStep5State
         final failure = result.failure!;
         setState(() {
           _publishing = false;
-          _publishCode = failure.code;
-          _publishStatus = failure.status;
-          _publishBlock = publicationBlockFor(
-            status: failure.status,
-            code: failure.code,
-          );
-          _publishNote = failure.message;
+          // A refusal is recorded against the report already on screen; it does
+          // not discard the verification the refusal refers to.
+          _reads.recordRefusal(failure);
         });
         return;
       }
       setState(() {
         _publishing = false;
-        _publication = result.value;
-        _publishCode = null;
-        _publishStatus = null;
-        _publishBlock = PublicationBlock.unknown;
-        _publishNote = null;
+        // A publish response is the preview plus what it wrote, so it replaces
+        // the verified snapshot outright.
+        _reads.adopt(result.value!);
       });
       // Publication changes what the collection can do — a published release is
       // what a respondent target belongs to — so the collection state is
@@ -3155,10 +3028,12 @@ class _CustomerQuestionnaireStep5State
       if (!mounted || request != _loadRequest) return;
       setState(() {
         _publishing = false;
-        _publishCode = null;
-        _publishStatus = null;
-        _publishBlock = PublicationBlock.unknown;
-        _publishNote = 'The publication request could not be completed: $error';
+        _reads.recordRefusal(
+          AssessmentFailure(
+            code: 'publication_request_failed',
+            message: 'The publication request could not be completed: $error',
+          ),
+        );
       });
     }
   }

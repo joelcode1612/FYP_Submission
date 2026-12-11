@@ -321,7 +321,6 @@ abstract interface class QgGenerationPort {
     String? recoveryOfCampaignId,
     Map<String, int>? questionCounts,
     Map<String, List<String>>? requestPurposes,
-    List<String>? recoveryAcknowledgementAuthorizationIds,
   }) async => const ApiResult<Map<String, dynamic>>.error(
     AssessmentFailure(
       code: 'QG_CONSENT_PREVIEW_UNAVAILABLE',
@@ -343,11 +342,28 @@ abstract interface class QgGenerationPort {
     String? recoveryOfCampaignId,
     Map<String, int>? questionCounts,
     Map<String, List<String>>? requestPurposes,
-    List<String>? recoveryAcknowledgementAuthorizationIds,
   }) async => const ApiResult<Map<String, dynamic>>.error(
     AssessmentFailure(
       code: 'QG_CONSENT_GRANT_UNAVAILABLE',
       message: 'This transport cannot record execution consent.',
+    ),
+  );
+
+  /// Records the owner's decision about dispatches whose outcome never arrived.
+  ///
+  /// A separate operation from [grantExecutionConsent] on purpose: this
+  /// authorizes nothing. It writes the decision, keeps every receipt and
+  /// consumed dispatch, and returns without contacting the provider. The
+  /// default refuses, so a transport that cannot record it reports that instead
+  /// of silently dropping the decision.
+  Future<ApiResult<Map<String, dynamic>>> acknowledgeRecoveryAttempts({
+    required String assessmentId,
+    required List<String> authorizationIds,
+    String? note,
+  }) async => const ApiResult<Map<String, dynamic>>.error(
+    AssessmentFailure(
+      code: 'QG_RECOVERY_ACKNOWLEDGEMENT_UNAVAILABLE',
+      message: 'This transport cannot record the acknowledgement.',
     ),
   );
 
@@ -1089,7 +1105,6 @@ final class QgGenerationApi implements QgGenerationPort, QgExecutionStatusPort {
     String? recoveryOfCampaignId,
     Map<String, int>? questionCounts,
     Map<String, List<String>>? requestPurposes,
-    List<String>? recoveryAcknowledgementAuthorizationIds,
   }) async {
     final body = <String, dynamic>{
       'objective_ids': objectiveIds,
@@ -1101,12 +1116,6 @@ final class QgGenerationApi implements QgGenerationPort, QgExecutionStatusPort {
     }
     if (questionCounts != null) body['question_counts'] = questionCounts;
     if (requestPurposes != null) body['request_purposes'] = requestPurposes;
-    if (recoveryAcknowledgementAuthorizationIds != null) {
-      body['recovery_acknowledgement'] = {
-        'decision': 'ABANDON_UNAVAILABLE_OUTPUTS_KEEP_CONSUMED_AUTHORITY',
-        'authorization_ids': recoveryAcknowledgementAuthorizationIds,
-      };
-    }
     final response = await WebAuth.requestDetailed(
       '$_base/${Uri.encodeComponent(assessmentId)}/qg-v7/execution-preview',
       method: 'POST',
@@ -1145,7 +1154,6 @@ final class QgGenerationApi implements QgGenerationPort, QgExecutionStatusPort {
     String? recoveryOfCampaignId,
     Map<String, int>? questionCounts,
     Map<String, List<String>>? requestPurposes,
-    List<String>? recoveryAcknowledgementAuthorizationIds,
   }) async {
     final body = <String, dynamic>{
       'objective_ids': objectiveIds,
@@ -1160,12 +1168,6 @@ final class QgGenerationApi implements QgGenerationPort, QgExecutionStatusPort {
     }
     if (questionCounts != null) body['question_counts'] = questionCounts;
     if (requestPurposes != null) body['request_purposes'] = requestPurposes;
-    if (recoveryAcknowledgementAuthorizationIds != null) {
-      body['recovery_acknowledgement'] = {
-        'decision': 'ABANDON_UNAVAILABLE_OUTPUTS_KEEP_CONSUMED_AUTHORITY',
-        'authorization_ids': recoveryAcknowledgementAuthorizationIds,
-      };
-    }
     final response = await WebAuth.requestDetailed(
       '$_base/${Uri.encodeComponent(assessmentId)}/qg-v7/execution-consent',
       method: 'POST',
@@ -1191,9 +1193,42 @@ final class QgGenerationApi implements QgGenerationPort, QgExecutionStatusPort {
     return ApiResult<Map<String, dynamic>>.success(payload);
   }
 
+  @override
+  Future<ApiResult<Map<String, dynamic>>> acknowledgeRecoveryAttempts({
+    required String assessmentId,
+    required List<String> authorizationIds,
+    String? note,
+  }) async {
+    final body = <String, dynamic>{'authorization_ids': authorizationIds};
+    if (note != null && note.trim().isNotEmpty) body['note'] = note.trim();
+    final response = await WebAuth.requestDetailed(
+      '$_base/${Uri.encodeComponent(assessmentId)}'
+      '/qg-v7/recovery-acknowledgement',
+      method: 'POST',
+      body: body,
+    );
+    if (response['ok'] != true) {
+      return ApiResult<Map<String, dynamic>>.error(
+        AssessmentFailure(
+          status: response['status'] as int?,
+          code: response['code'] as String?,
+          message:
+              response['message'] as String? ??
+              'The acknowledgement could not be recorded.',
+        ),
+      );
+    }
+    final payload = response['body'];
+    if (payload is! Map<String, dynamic>) {
+      return const ApiResult<Map<String, dynamic>>.error(
+        AssessmentFailure(message: 'The acknowledgement receipt was not readable.'),
+      );
+    }
+    return ApiResult<Map<String, dynamic>>.success(payload);
+  }
+
   /// Persisted V7 questions for this assessment, newest run first.
-  Future<ApiResult<List<Map<String, dynamic>>>> v7Questions(
-    String assessmentId,
+  Future<ApiResult<List<Map<String, dynamic>>>> v7Questions(    String assessmentId,
   ) async {
     final response = await WebAuth.requestDetailed(
       '$_base/${Uri.encodeComponent(assessmentId)}/qg-v7/questions',

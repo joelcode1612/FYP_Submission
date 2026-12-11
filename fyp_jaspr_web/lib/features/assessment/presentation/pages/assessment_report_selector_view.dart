@@ -19,7 +19,9 @@ import 'report_action.dart'
         ReportAction,
         ReportActionFacts,
         deriveReportAction,
-        reportActionFactsFromEligibilityPayload;
+        reportActionFactsFromEligibilityPayload,
+        reportActionFactsFromFailure,
+        reportEligibilitySubjectId;
 
 /// The gate that now opens at `/entrepreneur/cafe-report`.
 ///
@@ -34,8 +36,10 @@ import 'report_action.dart'
 /// The list is read from `GET /api/v1/assessments/me` on every visit — the same
 /// endpoint the assessment-history page uses — so nothing here is seeded from
 /// demonstration data. Report actions are then read one-by-one from the
-/// authoritative `GET .../collection/report-eligibility` endpoint; this view
-/// never admits evidence, grants authorization or starts a paid generation.
+/// authoritative `GET .../collection/report-eligibility` endpoint, addressed by
+/// the record's *linked M2 assessment* id (the campaign key), never by the
+/// marketplace id this list is keyed on; this view never admits evidence,
+/// grants authorization or starts a paid generation.
 final class _ReportSelectorLoad {
   const _ReportSelectorLoad({
     required this.history,
@@ -87,10 +91,37 @@ class _AssessmentReportSelectorViewState
     // Sequential and read-only: the eligibility endpoint is authoritative and
     // this page must not fan out paid or state-changing requests.
     for (final record in records) {
-      final result = await _eligibilityApi.read(
-        assessmentId: record.assessmentId,
+      // Two identities, deliberately kept apart.
+      //
+      // `record.assessmentId` is the marketplace assessment this list is built
+      // from, and it is what the report route is addressed by. The
+      // questionnaire campaign, however, is keyed by the *linked M2
+      // assessment*: `cq_campaigns.assessment_id` is written from the publish
+      // call, which the Stage 5 screen issues with the M2 id, and the row's
+      // insert policy (`cq_assessment_owned_by_actor`) matches
+      // `m2_assessments.id`. Asking the eligibility endpoint about the
+      // marketplace id therefore asked about a campaign that cannot exist, and
+      // every row answered `CQ_COLLECTION_CAMPAIGN_NOT_FOUND` — which the
+      // screen then read as "not published" and disabled the report for.
+      final m2Id = reportEligibilitySubjectId(
+        marketplaceId: record.assessmentId,
+        m2AssessmentId: record.m2AssessmentId,
       );
-      actions[record.assessmentId] = _reportActionFacts(result);
+      if (m2Id == null) {
+        // No linked M2 assessment means no campaign can exist, so there is
+        // nothing to read. The report's own page access still decides whether
+        // it opens; this read never had the authority to close it.
+        actions[record.assessmentId] = ReportActionFacts(
+          published: false,
+          pageAccessible: record.reportPageAccessible,
+        );
+        continue;
+      }
+      final result = await _eligibilityApi.read(assessmentId: m2Id);
+      actions[record.assessmentId] = _reportActionFacts(
+        result,
+        pageAccessible: record.reportPageAccessible,
+      );
     }
     return _ReportSelectorLoad(history: history, actions: actions);
   }
@@ -100,19 +131,26 @@ class _AssessmentReportSelectorViewState
   /// A missing campaign means there is nothing published to act on. Any other
   /// failure leaves the page able to re-read status but never to claim an
   /// eligibility decision of its own.
+  ///
+  /// `pageAccessible` is passed through unchanged from the record, because it
+  /// answers a different question: whether the report document itself can be
+  /// read. Neither a missing campaign nor a failed read is evidence that the
+  /// report is unopenable.
   ReportActionFacts _reportActionFacts(
-    ApiResult<ReportEligibilitySnapshot> result,
-  ) {
+    ApiResult<ReportEligibilitySnapshot> result, {
+    required bool pageAccessible,
+  }) {
     final value = result.value;
     if (result.ok && value != null) {
-      return reportActionFactsFromEligibilityPayload(value.raw);
+      return reportActionFactsFromEligibilityPayload(
+        value.raw,
+        pageAccessible: pageAccessible,
+      );
     }
-    if (result.failure?.code == Stage5CollectionCodes.campaignNotFound) {
-      return const ReportActionFacts(published: false);
-    }
-    return const ReportActionFacts(
-      published: true,
-      eligibilityUnavailable: true,
+    return reportActionFactsFromFailure(
+      campaignMissing:
+          result.failure?.code == Stage5CollectionCodes.campaignNotFound,
+      pageAccessible: pageAccessible,
     );
   }
 

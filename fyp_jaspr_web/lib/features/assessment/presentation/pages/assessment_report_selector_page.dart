@@ -245,9 +245,13 @@ class _AssessmentReportSelectorState
     AssessmentListItem a,
     ReportAction action,
   ) => switch (action) {
-    ReportAction.viewReport => component.onViewReport == null
-        ? null
-        : () => component.onViewReport!(a.id),
+    // Both open the same document. The difference is disclosure, which the
+    // server decides: `viewPreview` means the page opens with some sections
+    // marked withheld, not that the reader is barred from it.
+    ReportAction.viewReport || ReportAction.viewPreview =>
+      component.onViewReport == null
+          ? null
+          : () => component.onViewReport!(a.id),
     ReportAction.setTarget => component.onSetTarget == null
         ? null
         : () => component.onSetTarget!(a.id),

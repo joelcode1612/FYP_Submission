@@ -35,6 +35,22 @@ int? parseRespondentTarget(String raw) {
   return value != null && value >= 1 && value <= 9999 ? value : null;
 }
 
+/// Turns what a number input actually delivers into the draft string.
+///
+/// A `type="number"` input hands back `valueAsNumber`, which is a `num` — not a
+/// String. Declaring the handler as `events<String>` made the cast inside the
+/// event dispatcher throw on every keystroke, so the draft silently kept its
+/// previous value and "Save Target" persisted the default 100 whatever the owner
+/// had typed. This keeps the conversion in one tested place.
+///
+/// A blank field arrives as `NaN` and becomes an empty draft, so the field can be
+/// cleared and the validation message can explain what is wrong.
+String respondentTargetDraft(num? value) {
+  if (value == null || !value.isFinite) return '';
+  if (value == value.truncateToDouble()) return value.toInt().toString();
+  return '$value';
+}
+
 /// Refusal codes this client branches on. Wording always comes from the server.
 abstract final class Stage5CollectionCodes {
   /// Not published yet, or published by somebody else. The server deliberately

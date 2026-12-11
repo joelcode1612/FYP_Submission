@@ -36,7 +36,41 @@ Tracking tables are created EMPTY. No historical revision is stamped: the baseli
 
 ## Reduced geographical data
 
-`data/spatial/install_reduced_spatial.sql` is temporarily retained for the legacy reduced demonstration path. It installs a dependency-complete subset covering the eight Kota Damansara demonstration properties and a ~0.02 degree spatial envelope after `backend/baseline/*.sql`. It contains 120,149 rows (~79 MB), sets `owner_user_id` to NULL for bundled properties, and omits respondent answers, device identifiers, credentials and WorldPop raster tiles. Do not apply the reduced procedure and the full package procedure to the same database.
+`data/spatial/install_reduced_spatial.sql` is temporarily retained for the legacy reduced demonstration path. Applied after `backend/baseline/*.sql`, it installs 120,149 rows (~79 MB): the full 824-property catalogue across four regions (Selangor, W.P. Kuala Lumpur, Pulau Pinang, Johor), 813 verified property-subject links, 815 inference snapshots, 1,849 research subjects, 8,146 enrichment rows and the supporting OSM/GTFS relations. It sets `owner_user_id` to NULL for bundled properties, and omits respondent answers, device identifiers, credentials and WorldPop raster tiles. Do not apply the reduced procedure and the full package procedure to the same database.
+
+## Analytical recovery (required after the reduced install)
+
+The reduced installer does not carry `fyp_features.property_population_spatial` or
+`demand_gen.features`. Those two relations are the only persisted source of the
+`pop_500m` / `pop_1000m` / `pop_3000m` inputs that `expanded_scores_many()`
+requires, so without them every research property fails the feature-resolution
+gate: the Recommendations dropdown offers one state instead of four, and the
+district evidence panel has no join key.
+
+Apply the recovery package immediately after `install_reduced_spatial.sql`:
+
+```powershell
+$env:PGPASSWORD = "<password>"
+$psql = "C:\Program Files\PostgreSQL\18\bin\psql.exe"
+$db   = "<TARGET_DB>"
+
+& $psql -h localhost -p 5432 -U postgres -d $db `
+    -v ON_ERROR_STOP=1 -f data\spatial\recovery\02_import_missing_analytics.sql
+
+& $psql -h localhost -p 5432 -U postgres -d $db `
+    -v ON_ERROR_STOP=1 -f data\spatial\recovery\03_verify_restore.sql
+
+backend\.venv\Scripts\python.exe data\spatial\recovery\04_check_eligibility.py
+```
+
+It adds 813 population rows and 813 demand rows in one transaction, refuses to
+overwrite a pre-existing row that disagrees, and rolls back unless coverage is
+exact. Expect `population coverage: 813 of 813` from the import, `PASS` from the
+verification and exit code 0 from the eligibility check, which drives the real
+`expanded_scores_many()` and `facets()` rather than re-implementing them. Restart
+the API afterwards so the per-process ranking cache is rebuilt.
+`data/spatial/recovery/README.md` documents the provenance of the values and the
+verification criteria.
 
 WorldPop raster tiles are not redistributed here. Acquire and load them with `backend/scripts/data/fetch_worldpop_agesex.py` following its module docstring if age-band population features are required.
 

@@ -21,9 +21,12 @@ Copy-Item backend\.env.example backend\.env
 
 ## Database
 
-See `docs/DATABASE_SETUP.md`. The future authoritative full entry point is `data/spatial/install.sql`, with verification via `data/spatial/verify_installation.sql`; it is currently blocked because extraction is incomplete. The temporarily retained reduced demonstration path applies `backend/baseline/*.sql` in filename order to an EMPTY database, then `data/spatial/install_reduced_spatial.sql`. Do not apply both procedures to the same database or to the live development database.
+See `docs/DATABASE_SETUP.md`. The future authoritative full entry point is `data/spatial/install.sql`, with verification via `data/spatial/verify_installation.sql`; it is currently blocked because extraction is incomplete. The temporarily retained reduced demonstration path applies `backend/baseline/*.sql` in filename order to an EMPTY database, then `data/spatial/install_reduced_spatial.sql`, then the analytical recovery package `data/spatial/recovery/02_import_missing_analytics.sql`. The recovery step is not optional: the reduced installer omits `fyp_features.property_population_spatial` and `demand_gen.features`, and without them the recommendation gate rejects every research property. Finish with `03_verify_restore.sql` and `04_check_eligibility.py`, then restart the API. Do not apply both procedures to the same database or to the live development database.
+<<<<<<< Updated upstream
 
 Scope assessment: the approved submission dataset excludes nine local-research staging tables (fnb_a.graph, fyp_features.buildings_study, popfeat.feat, popfeat.pairs, public.open_buildings, public.planet_osm_line, public.planet_osm_nodes, public.planet_osm_ways, public.psense_edges_undir; 103,526,297 records). Two tables required by active network-feature code (fyp_features.walk_vertices, public.psense_edges; 13,385,786 records) remain pending extraction. This is not a complete replica of the original database and the full installer remains blocked.
+=======
+>>>>>>> Stashed changes
 
 ## Web
 

@@ -34,7 +34,33 @@ Configure the application connection string to database `SiteWise_Restored` on l
 
 `install_reduced_spatial.sql` is retained temporarily from the previous reduced package. It is not the authoritative installer. The complete package entry point is `data/spatial/install.sql`, and it remains blocked until extraction is complete.
 
-The reduced installer previously installed 120,149 rows (~79 MB) for the eight Kota Damansara demonstration properties after `backend/baseline/*.sql`. It set `owner_user_id` to NULL for bundled properties and omitted respondent answers, device identifiers, credentials and WorldPop raster tiles. Do not apply it together with the full installation procedure to the same database.
+The reduced installer installs 120,149 rows (~79 MB) after `backend/baseline/*.sql`: the full 824-property catalogue across four regions (Selangor, W.P. Kuala Lumpur, Pulau Pinang, Johor), 813 verified property-subject links, 815 inference snapshots, 1,849 research subjects, 8,146 enrichment rows and the supporting OSM/GTFS relations. It sets `owner_user_id` to NULL for bundled properties and omits respondent answers, device identifiers, credentials and WorldPop raster tiles. Do not apply it together with the full installation procedure to the same database.
+
+It deliberately does **not** carry `fyp_features.property_population_spatial` or `demand_gen.features`. Without them the recommendation path cannot resolve `pop_500m`, `pop_1000m` and `pop_3000m`, so every research property is excluded from ranking and the Recommendations dropdown collapses to the single operational listing. Apply the recovery package in `data/spatial/recovery/` immediately after this file:
+
+The complete sequence, run from the repository root against the same target database:
+
+```powershell
+$env:PGPASSWORD = "<password>"
+$psql = "C:\Program Files\PostgreSQL\18\bin\psql.exe"
+$db   = "<TARGET_DB>"
+
+# 1. baseline
+Get-ChildItem backend\baseline\*.sql | Sort-Object Name | ForEach-Object {
+    & $psql -h localhost -p 5432 -U postgres -d $db -v ON_ERROR_STOP=1 -f $_.FullName }
+
+# 2. catalogue and spatial relations
+& $psql -h localhost -p 5432 -U postgres -d $db -v ON_ERROR_STOP=1 -f data\spatial\install_reduced_spatial.sql
+
+# 3. analytical recovery (required - the two relations step 2 omits)
+& $psql -h localhost -p 5432 -U postgres -d $db -v ON_ERROR_STOP=1 -f data\spatial\recovery\02_import_missing_analytics.sql
+
+# 4. verification
+& $psql -h localhost -p 5432 -U postgres -d $db -v ON_ERROR_STOP=1 -f data\spatial\recovery\03_verify_restore.sql
+backend\.venv\Scripts\python.exe data\spatial\recovery\04_check_eligibility.py
+```
+
+Step 3 must print `population coverage: 813 of 813`; step 4 must print `PASS` and exit 0. The API rebuilds its ranking cache per process, so restart it after step 4. See `data/spatial/recovery/README.md` for the provenance of the values, the record counts and the verification criteria.
 
 ## Database package distribution
 

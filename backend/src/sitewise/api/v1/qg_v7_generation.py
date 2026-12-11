@@ -58,26 +58,24 @@ class BulkDecisionRequest(BaseModel):
     decision: str = Field(pattern='^(APPROVED|REJECTED)$')
 
 
-class RecoveryAcknowledgement(BaseModel):
-    """The owner's decision about dispatches whose outcome the provider never confirmed.
+class RecoveryAcknowledgementRequest(BaseModel):
+    """The owner's decision about dispatches whose outcome was never confirmed.
 
     A dispatch that timed out may or may not have been billed, so its output
-    cannot be claimed and its consumed authority cannot be refunded. Without an
-    explicit decision the assessment stays held forever; this is that decision,
-    and it is deliberately narrow.
+    cannot be claimed and its consumed authority cannot be refunded. The
+    assessment stays held until the owner says what happens to those attempts.
 
-    ``authorization_ids`` is the only field the caller owns, and it must name
-    exactly the dispatches currently blocking the workflow (see
-    ``GET .../qg-v7/generation-status`` → ``blocking_unknown_authorization_ids``).
-    ``cumulative_dispatch_ceiling`` is optional: a caller cannot know the plan
-    length before previewing, so the server derives it and discloses it in the
-    manifest that is then granted.
+    This endpoint records that decision and nothing else: it dispatches no
+    provider call, creates no consent row and spends no budget. The caller owns
+    one field — which dispatches it is deciding about — and it must name exactly
+    the ones the status endpoint reports as blocking
+    (``blocking_unknown_authorization_ids``). Everything else the decision binds
+    to is re-derived on the server.
     """
 
     model_config = ConfigDict(extra='forbid')
-    decision: Literal['ABANDON_UNAVAILABLE_OUTPUTS_KEEP_CONSUMED_AUTHORITY']
     authorization_ids: list[UUID] = Field(min_length=1, max_length=200)
-    cumulative_dispatch_ceiling: int | None = Field(default=None, ge=0)
+    note: str | None = Field(default=None, max_length=500)
 
 
 class ExecutionPreviewRequest(BaseModel):
@@ -89,11 +87,6 @@ class ExecutionPreviewRequest(BaseModel):
     request_purposes: dict[str,list[str]] | None = None
     recovery_of_campaign_id: UUID | None = None
     output_token_limit: Literal[4000,8000] = 4000
-    #: Present only when recovering an assessment whose previous dispatches ended
-    #: with an unknown provider outcome. Supplying it is what makes the hold
-    #: releasable; omitting it keeps the hold, so an ordinary preview still
-    #: refuses rather than silently abandoning anything.
-    recovery_acknowledgement: RecoveryAcknowledgement | None = None
 
 
 class ExecutionConsentRequest(ExecutionPreviewRequest):
@@ -105,14 +98,14 @@ class ExecutionConsentRequest(ExecutionPreviewRequest):
 def _execution_kwargs(payload: ExecutionPreviewRequest) -> dict:
     """Serialise the request for the service layer, normalising UUIDs to text.
 
-    The service compares acknowledgement scopes against text ids read from the
-    database, so a ``UUID`` would never match. Converting here keeps that
-    comparison exact instead of relying on implicit coercion somewhere deeper.
+    The service compares campaign ids against text ids read from the database, so
+    a ``UUID`` would never match. Converting here keeps that comparison exact
+    instead of relying on implicit coercion somewhere deeper.
     """
     data = payload.model_dump()
-    ack = data.get('recovery_acknowledgement')
-    if ack:
-        ack['authorization_ids'] = [str(i) for i in ack.get('authorization_ids') or []]
+    campaign = data.get('recovery_of_campaign_id')
+    if campaign is not None:
+        data['recovery_of_campaign_id'] = str(campaign)
     return data
 
 
@@ -146,6 +139,30 @@ def _refused(exc: WorkflowHeld) -> HTTPException:
     code = getattr(exc, 'code', str(exc))
     return HTTPException(status, detail={'code': code, **detail},
                          headers={'Cache-Control': 'no-store'})
+
+
+@router.post('/assessments/{assessment_id}/qg-v7/recovery-acknowledgement')
+def recovery_acknowledgement(assessment_id: UUID,
+                             payload: RecoveryAcknowledgementRequest,
+                             user: Owner, engine: M2Engine, response: Response):
+    """Record the owner's decision about unresolved attempts. Dispatches nothing.
+
+    Deliberately separate from ``execution-preview``/``execution-consent``: the
+    decision about an attempt whose outcome is unknowable is not a licence to
+    make another call, and bundling the two forced an owner who only wanted the
+    hold released to authorize a paid dispatch. This route writes one row per
+    acknowledged dispatch, keeps every receipt and consumed authority, and
+    returns without touching the provider.
+    """
+    from sitewise.services import qg_recovery_acknowledgement
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        return qg_recovery_acknowledgement.record(
+            engine, actor_id=user.user_id, assessment_id=assessment_id,
+            authorization_ids=[str(value) for value in payload.authorization_ids],
+            note=payload.note)
+    except WorkflowHeld as exc:
+        raise _refused(exc) from None
 
 
 @contextmanager

@@ -590,108 +590,6 @@
 
 .s4d .s4d-loading--quiet { margin: 8px 0; }
 
-/* Recovery dialog — one header, one padded content column, shared actions.
- * SitewiseDialog owns the title, body and `.btn-row`; the recovery surface only
- * restyles its own panel through `panelClass`. The shared title is hidden here
- * because this dialog needs the close control in the same header row as the
- * title. Escape, overlay dismissal and the modal role remain untouched. */
-.s4d .s4d-recovery-dialog { width: min(520px, 100%); }
-.s4d .s4d-recovery-dialog > .dialog__title { display: none; }
-.s4d .s4d-recovery-dialog > .s4d-recovery {
-  display: grid; gap: var(--sm); align-content: start;
-  padding: 0; min-height: 0; flex: 1 1 auto;
-  overflow-y: auto; overscroll-behavior: contain;
-}
-.s4d .s4d-recovery-dialog .s4d-recovery__header {
-  display: flex; align-items: flex-start; justify-content: space-between;
-  gap: var(--md); padding: var(--lg) var(--lg) var(--md);
-  border-bottom: 1px solid var(--border); background: var(--surface);
-}
-.s4d .s4d-recovery-dialog .s4d-recovery__heading {
-  min-width: 0; display: grid; gap: var(--xs);
-}
-.s4d .s4d-recovery-dialog .s4d-recovery__heading h3 {
-  margin: 0; font-family: var(--font-display); font-size: 18px;
-  font-weight: 800; line-height: 1.25; letter-spacing: -0.01em;
-  color: var(--ink); overflow-wrap: anywhere;
-}
-.s4d .s4d-recovery-dialog .s4d-recovery__status {
-  font-size: 12px; font-weight: 700; color: var(--muted);
-}
-.s4d .s4d-recovery-dialog .s4d-recovery__close {
-  min-height: 44px; width: 44px; flex: 0 0 44px; padding: 0;
-  border-radius: var(--radius-sm); font-size: 18px;
-}
-.s4d .s4d-recovery-dialog .s4d-recovery__description,
-.s4d .s4d-recovery-dialog .s4d-recovery__metrics,
-.s4d .s4d-recovery-dialog .s4d-recovery__support,
-.s4d .s4d-recovery-dialog .s4d-recovery__scope {
-  margin-left: var(--lg); margin-right: var(--lg);
-}
-.s4d .s4d-recovery-dialog .s4d-recovery__description {
-  margin-top: 0; margin-bottom: 0; font-size: 14px; line-height: 1.5;
-  color: var(--ink);
-}
-.s4d .s4d-recovery-dialog .s4d-recovery__metrics {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sm);
-}
-.s4d .s4d-recovery-dialog .s4d-recovery__support {
-  margin-top: 0; margin-bottom: 0; font-size: 13px; line-height: 1.45;
-  color: var(--muted);
-}
-.s4d .s4d-recovery-dialog .s4d-recovery__scope {
-  margin-top: 0; margin-bottom: 0; padding: 10px 12px;
-  border-left: 3px solid #d97706; border-radius: var(--radius-sm);
-  background: #fff7e6; font-size: 13px; line-height: 1.45;
-  color: #92400e;
-}
-.s4d .s4d-recovery-dialog .s4d-recovery__scope p { margin: 0; }
-.s4d .s4d-recovery-dialog .s4d-recovery__scope p + p { margin-top: var(--xs); }
-.s4d .s4d-recovery-dialog > .btn-row {
-  display: grid; grid-template-columns: 1fr; gap: var(--sm);
-  flex: none; padding: var(--md) var(--lg) var(--lg);
-  border-top: 1px solid var(--border); background: var(--surface);
-}
-.s4d .s4d-recovery-dialog > .btn-row > :is(button, a) {
-  width: 100%; max-width: none; margin: 0;
-}
-/* The Stage 4 sheet's generic `.s4d button` rule is more specific than the
- * shared `.btn--*` rules, so the recovery buttons must re-state the shared
- * palette here. Only these three panelClass descendants are affected. */
-.s4d .s4d-recovery-dialog > .btn-row > .btn--accent {
-  background: var(--action); border-color: var(--action); color: #fff;
-}
-.s4d .s4d-recovery-dialog > .btn-row > .btn--secondary {
-  background: rgba(255, 255, 255, 0.92); color: var(--ink);
-  border-color: rgba(15, 23, 42, 0.12);
-}
-.s4d .s4d-recovery-dialog > .btn-row > .btn--ghost {
-  background: transparent; border-color: var(--border-strong); color: var(--muted);
-}
-.s4d .s4d-recovery-dialog .s4d-recovery__close {
-  background: transparent; border-color: var(--border-strong); color: var(--muted);
-  font-family: var(--font-body); font-weight: 800;
-}
-.s4d .s4d-recovery-dialog .s4d-recovery__review { text-decoration: none; }
-
-@media (max-width: 520px) {
-  .s4d .s4d-recovery-dialog { width: calc(100vw - 24px); }
-  .s4d .s4d-recovery-dialog .s4d-recovery__header,
-  .s4d .s4d-recovery-dialog > .btn-row {
-    padding-left: var(--md); padding-right: var(--md);
-  }
-  .s4d .s4d-recovery-dialog .s4d-recovery__description,
-  .s4d .s4d-recovery-dialog .s4d-recovery__metrics,
-  .s4d .s4d-recovery-dialog .s4d-recovery__support,
-  .s4d .s4d-recovery-dialog .s4d-recovery__scope {
-    margin-left: var(--md); margin-right: var(--md);
-  }
-  .s4d .s4d-recovery-dialog .s4d-recovery__metrics {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 760px) {
   .s4d .s4d-gen__metrics { grid-template-columns: 1fr; }
   .s4d .s4d-gen__activity { grid-template-columns: 14px minmax(0, 1fr); }
@@ -915,6 +813,21 @@
 .s4d-dash__primary .primary, .s4d-dash__primary .btn.primary {
   display: inline-block; width: auto; min-width: 180px;
 }
+/* The recovery status is a state of the campaign, not an interruption, so it
+   sits in the dashboard beside the counts it describes. The blocking variant is
+   the only place this panel uses a warning colour: an unresolved provider
+   outcome is the one condition that holds everything else. */
+.s4d-recovery-inline__head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 8px; margin-bottom: 4px;
+}
+.s4d-recovery-inline__head strong { font-size: 13px; font-weight: 600; }
+.s4d-recovery-inline__state { font-size: 12px; color: #475569; white-space: nowrap; }
+.s4d-recovery-inline__message { font-size: 12px; color: #475569; margin: 0 0 8px; }
+.s4d-recovery-inline.is-blocking {
+  border-left-color: #b45309; background: #fffbeb;
+}
+.s4d-recovery-inline.is-blocking .s4d-recovery-inline__head strong { color: #92400e; }
 .s4d-dash__section {
   border: 1px solid var(--border); border-radius: 9px;
   background: #fff; padding: 0.75rem 1rem; margin: 12px 0;

@@ -35,6 +35,7 @@ No source file from another SiteWise installation is required for a clean checko
 
 - `backend/baseline/` — legacy reduced-install baseline
 - `data/spatial/install_reduced_spatial.sql` — temporarily retained reduced demonstration installer
+- `data/spatial/recovery/` — analytical records the reduced installer omits (`restore_missing_analytics.sql` plus the import, verification and eligibility scripts); required after the reduced install
 - `data/spatial/README.md` — database package status, acquisition and installation guidance
 
 The large complete database package is not included in the GitHub checkout; only `data/spatial/schema.sql`, `install.sql`, `verify_installation.sql`, `install_reduced_spatial.sql` and `README.md` are published. Obtain the numbered SQL files and `data_manifest.csv` through an owner-approved private distribution channel and place them at `data/spatial/data/data_part_*.sql` and `data/spatial/data_manifest.csv`. No authorized download location exists yet, so database acquisition is a manual prerequisite. Verify the acquired files from the repository root with `.\install-sitewise.ps1 -VerifyDatabasePackage -VerifyDatabaseChecksums` (exit 0 = verified, 3 = missing files, 1 = checksum mismatch). Full restoration is blocked until the two essential network tables are extracted; the temporarily deferred records are limited to local-research / Admin Location Intelligence staging tables.
