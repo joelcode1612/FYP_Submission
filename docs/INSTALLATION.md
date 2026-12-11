@@ -23,6 +23,8 @@ Copy-Item backend\.env.example backend\.env
 
 See `docs/DATABASE_SETUP.md`. The future authoritative full entry point is `data/spatial/install.sql`, with verification via `data/spatial/verify_installation.sql`; it is currently blocked because extraction is incomplete. The temporarily retained reduced demonstration path applies `backend/baseline/*.sql` in filename order to an EMPTY database, then `data/spatial/install_reduced_spatial.sql`. Do not apply both procedures to the same database or to the live development database.
 
+Scope assessment: the approved submission dataset excludes nine local-research staging tables (fnb_a.graph, fyp_features.buildings_study, popfeat.feat, popfeat.pairs, public.open_buildings, public.planet_osm_line, public.planet_osm_nodes, public.planet_osm_ways, public.psense_edges_undir; 103,526,297 records). Two tables required by active network-feature code (fyp_features.walk_vertices, public.psense_edges; 13,385,786 records) remain pending extraction. This is not a complete replica of the original database and the full installer remains blocked.
+
 ## Web
 
 ```powershell
@@ -58,3 +60,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run-sitewise.ps1 -Port
 ```
 
 `GET http://localhost:8090/health` should return `ok` once the configured database is available. Database-dependent checks are suspended by default in the verification script.
+
+## Demonstration accounts
+
+After database restoration, provision the four demonstration profiles with `backend/scripts/provision_demo_accounts.sql` and check them with `backend/scripts/verify_demo_accounts.sql`. The authoritative target is the configured Supabase project database; the same scripts may be applied to the migrated local reconciliation mirror. See `docs/DATABASE_SETUP.md` for commands, prerequisites and the MFA/property-relationship limitations that SQL cannot satisfy.
+
+## Database package acquisition (required before restoration)
+
+The cloned repository does not contain the numbered SQL data files or `data_manifest.csv`. Obtain the approved package from the owner through a private channel; no public or authorized automatic download location exists yet. Copy `data_part_*.sql` into `data/spatial/data/` and `data_manifest.csv` into `data/spatial/`, preserving the exact filenames. From the repository root, run `.\install-sitewise.ps1 -VerifyDatabasePackage -VerifyDatabaseChecksums` to confirm presence and SHA-256 integrity; the command exits 3 for missing files and 1 for checksum mismatches. Full restoration is blocked until the essential extraction is complete. Only the local-research / Admin Location Intelligence staging tables listed in `docs/DATABASE_SETUP.md` are deferred; the reduced installer is not a substitute for the approved package.

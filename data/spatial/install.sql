@@ -4,7 +4,7 @@
 -- PACKAGE STATUS: INCOMPLETE
 DO $$
 BEGIN
-  RAISE EXCEPTION 'SiteWise SQL package is INCOMPLETE (11 tables not extracted). Installation is blocked.';
+  RAISE EXCEPTION 'SiteWise SQL package is INCOMPLETE (2 essential tables not extracted: fyp_features.walk_vertices, public.psense_edges). Installation is blocked. Nine local-research tables are intentionally excluded from the approved scoped dataset.';
 END $$;
 
 -- Fresh-installation guard
