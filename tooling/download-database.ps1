@@ -17,7 +17,7 @@
     repository; access must still be granted by the owner.
 
 .PARAMETER Tag
-    Explicit release version. Default: sitewise-database-v1.
+    Explicit release version. Default: sitewise-database-v1-preview.
 
 .PARAMETER ReserveBytes
     Extra free-space reserve required before downloading missing assets.
@@ -36,7 +36,7 @@
 [CmdletBinding()]
 param(
     [string]$Repository = 'joelcode1612/FYP_Submission_Database',
-    [string]$Tag = 'sitewise-database-v1',
+    [string]$Tag = 'sitewise-database-v1-preview',
     [long]$ReserveBytes = 1073741824,
     [switch]$SkipLightweightResources
 )

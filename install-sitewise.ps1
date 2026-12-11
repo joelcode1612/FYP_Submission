@@ -106,7 +106,7 @@ param(
 
     [string]$DatabaseRepository = 'joelcode1612/FYP_Submission_Database',
 
-    [string]$DatabaseTag = 'sitewise-database-v1',
+    [string]$DatabaseTag = 'sitewise-database-v1-preview',
 
     [switch]$VerifyDatabasePackage,
 
