@@ -126,6 +126,15 @@ if (-not (Test-Path -LiteralPath (Join-Path $distDir 'index.html'))) {
     exit 1
 }
 
+# The database SQL package is distributed separately through an approved
+# GitHub release. Starting the API without it may still work against an already
+# configured database, but a fresh checkout cannot restore the database.
+$spatialManifest = Join-Path $PSScriptRoot 'data\spatial\data_manifest.csv'
+if (-not (Test-Path -LiteralPath $spatialManifest)) {
+    Write-Host 'WARNING: data/spatial/data_manifest.csv is absent.' -ForegroundColor Yellow
+    Write-Host '         authenticate GitHub CLI, then run: .\install-sitewise.ps1 -AcquireDatabase' -ForegroundColor Yellow
+}
+
 # Prove the backend package is importable in the selected interpreter before
 # uvicorn is asked to load it. Without this, a half-installed environment only
 # fails after the port has been bound and the "starting" banner has printed.

@@ -50,6 +50,17 @@
 .PARAMETER ReportPath
     Optional path for a machine-readable JSON summary of this run.
 
+.PARAMETER AcquireDatabase
+    Run tooling/download-database.ps1 first to obtain the approved database
+    release from the configured private GitHub repository. Requires an
+    authenticated GitHub CLI and an existing release; it never embeds tokens.
+
+.PARAMETER DatabaseRepository
+    Private GitHub repository that hosts the approved database release.
+
+.PARAMETER DatabaseTag
+    Explicit database release tag used by -AcquireDatabase.
+
 .PARAMETER VerifyDatabasePackage
     Check the presence and, optionally, the SHA-256 checksums of the separately
     distributed database SQL files, then exit without installing dependencies.
@@ -90,6 +101,12 @@ param(
     [string]$PythonExe = '',
 
     [string]$ReportPath = '',
+
+    [switch]$AcquireDatabase,
+
+    [string]$DatabaseRepository = 'joelcode1612/FYP_Submission_Database',
+
+    [string]$DatabaseTag = 'sitewise-database-v1',
 
     [switch]$VerifyDatabasePackage,
 
@@ -375,6 +392,31 @@ else {
 # and placed directly in data/spatial before a database can be restored.
 # ---------------------------------------------------------------------------
 Write-Section '1b. Database package'
+
+if ($AcquireDatabase) {
+    $downloadHelper = Join-Path $root 'tooling\download-database.ps1'
+    if (-not (Test-Path -LiteralPath $downloadHelper)) {
+        Add-Result -Name 'Database acquisition' -Status 'FAILED' `
+            -Detail 'tooling\download-database.ps1 is missing' `
+            -Action 'Restore the acquisition helper from version control.'
+        Write-Host 'Installation cannot continue without the database acquisition helper.' -ForegroundColor Red
+        exit 1
+    }
+    Write-Host '          obtaining approved database release assets ...' -ForegroundColor DarkGray
+    $acquireCode = Invoke-NativeStream -FilePath (Get-Command -Name 'powershell.exe').Source `
+        -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $downloadHelper, '-Repository', $DatabaseRepository, '-Tag', $DatabaseTag) `
+        -WorkingDirectory $root
+    if ($acquireCode -eq 0) {
+        Add-Result -Name 'Database acquisition' -Status 'COMPLETED' -Detail ('verified release assets from {0} ({1})' -f $DatabaseRepository, $DatabaseTag)
+    }
+    else {
+        Add-Result -Name 'Database acquisition' -Status 'FAILED' `
+            -Detail ('database acquisition exited {0}' -f $acquireCode) `
+            -Action 'Authenticate GitHub CLI, confirm private repository access and the release tag, then re-run.'
+        Write-Host 'Installation stopped; required database assets are not verified.' -ForegroundColor Red
+        exit 1
+    }
+}
 
 $spatialDir = Join-Path $root 'data\spatial'
 $dataDir = Join-Path $spatialDir 'data'
