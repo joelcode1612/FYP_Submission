@@ -16,6 +16,139 @@ SiteWise is a property marketplace with location intelligence, property verifica
 
 Python 3.11+, PostgreSQL 18 with PostGIS 3.6 / pgRouting 4, Dart SDK 3.12+, Flutter, Node.js, and a Supabase project for authentication. See `docs/INSTALLATION.md` and `docs/DATABASE_SETUP.md`.
 
+## PostgreSQL and Spatial Extension Setup
+
+### Required Database Software
+
+| Component | Version |
+|---|---|
+| PostgreSQL | 18 (64-bit) |
+| PostGIS | 3.6.2 (original target); 3.7.0 (successful reduced-data import) |
+| pgRouting | 4.0.1 (original target); 4.0.3 (successful reduced-data import) |
+| Database port | 5432 (recommended) |
+| Database encoding | UTF8 |
+
+Download the PostGIS bundle specifically for PostgreSQL 18:
+
+https://download.osgeo.org/postgis/windows/pg18/
+
+Ensure that the following PostgreSQL extensions are available:
+
+- PostGIS
+- PostGIS Raster
+- PostGIS Topology
+- pgRouting
+- pgcrypto
+- hstore
+- fuzzystrmatch
+
+If multiple PostgreSQL versions are installed, ensure the application connects to PostgreSQL 18. If another PostgreSQL instance occupies port 5432, configure a different available port for that instance or update the application connection settings accordingly.
+
+Verify the PostgreSQL server version before proceeding.
+
+```sql
+SELECT version(), current_database(), inet_server_port();
+```
+
+Verify the required extensions:
+
+```sql
+SELECT name, default_version, installed_version
+FROM pg_available_extensions
+WHERE name IN (
+    'postgis',
+    'postgis_raster',
+    'postgis_topology',
+    'pgrouting',
+    'pgcrypto',
+    'hstore',
+    'fuzzystrmatch'
+)
+ORDER BY name;
+```
+
+The query must return seven rows. The installed_version column may initially be empty because the baseline SQL scripts activate the extensions.
+
+### Configure UTF-8 Encoding
+
+Before executing any database installation SQL scripts on Windows, configure PowerShell to use UTF-8:
+
+```powershell
+chcp 65001
+$env:PGCLIENTENCODING = "UTF8"
+```
+
+This prevents character encoding errors when importing geographical records containing multilingual characters.
+
+### Create the Demonstration Database
+
+```powershell
+$psql = "C:\Program Files\PostgreSQL\18\bin\psql.exe"
+
+& "C:\Program Files\PostgreSQL\18\bin\createdb.exe" `
+    -h localhost -p 5432 -U postgres `
+    -E UTF8 SiteWise_Demo
+```
+
+Use a new, empty database. Do not overwrite an existing development database.
+
+### Install the Database Schema
+
+Run the following commands from the repository root:
+
+```powershell
+$env:PGCLIENTENCODING = "UTF8"
+
+$files = Get-ChildItem backend\baseline\*.sql |
+    Sort-Object Name
+
+foreach ($file in $files) {
+    Write-Host "Installing $($file.Name)..."
+
+    & $psql -h localhost -p 5432 -U postgres `
+        -d SiteWise_Demo `
+        -v ON_ERROR_STOP=1 `
+        -f $file.FullName
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "Installation failed: $($file.Name)"
+    }
+}
+```
+
+### Import the Reduced Spatial Dataset
+
+```powershell
+$env:PGCLIENTENCODING = "UTF8"
+
+& $psql -h localhost -p 5432 -U postgres `
+    -d SiteWise_Demo `
+    -v ON_ERROR_STOP=1 `
+    -f data\spatial\install_reduced_spatial.sql
+
+if ($LASTEXITCODE -ne 0) {
+    throw "Spatial data installation failed."
+}
+
+Write-Host "Spatial data installation completed." `
+    -ForegroundColor Green
+```
+
+### Database Installation Troubleshooting
+
+| Error | Solution |
+|---|---|
+| PostGIS extension is unavailable | Install the PostGIS bundle for PostgreSQL 18. |
+| pgRouting extension is unavailable | Verify that pgRouting is included in the installed bundle. |
+| PostgreSQL 16 is detected instead of PostgreSQL 18 | Verify the server port and connection settings. |
+| WIN1252 to UTF8 character conversion error | Set PGCLIENTENCODING to UTF8 before executing SQL scripts. |
+| Access denied when stopping PostgreSQL services | Run PowerShell as Administrator. |
+| Duplicate records after a failed import | Verify transaction rollback or repeat the installation using a fresh database. |
+
+The reduced spatial dataset installation has been successfully executed on Windows with PostgreSQL 18, PostGIS 3.7.0, pgRouting 4.0.3 and UTF-8 client encoding.
+
+Full-system compatibility and complete database restoration remain subject to further verification.
+
 ## Quick start
 
 ```powershell
