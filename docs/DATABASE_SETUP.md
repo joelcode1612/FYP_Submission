@@ -4,6 +4,20 @@
 
 The future authoritative full installation entry point is `data/spatial/install.sql`. The large full database package is not published to GitHub; obtain it through an owner-approved separate distribution channel before using it. It is currently blocked because the full extraction is incomplete. Do not treat it as installable until `install.sql` reports the package complete. The legacy `backend/baseline/` path remains available for the temporary reduced demonstration procedure only. It was generated from a read-only schema dump of the verified PostgreSQL 18.4 development database and contains no passwords or owner information.
 
+Scope assessment: the approved submission dataset excludes nine local-research / Admin Location Intelligence staging tables (fnb_a.graph, fyp_features.buildings_study, popfeat.feat, popfeat.pairs, public.open_buildings, public.planet_osm_line, public.planet_osm_nodes, public.planet_osm_ways, public.psense_edges_undir; 103,526,297 records). Two tables required by active network-feature code (fyp_features.walk_vertices, public.psense_edges; 13,385,786 records) remain pending extraction. This is not a complete replica of the original database and the full installer remains blocked.
+
+## Teammate installation sequence
+
+1. Clone `https://github.com/joelcode1612/FYP_Submission.git`. The checkout contains the source and the lightweight files in `data/spatial/`; it does not contain `data/data_part_*.sql` or `data_manifest.csv`.
+2. Obtain the approved SQL package from the owner through a private channel. No authorized download location exists yet. Place the numbered files at `data/spatial/data/data_part_*.sql` and the manifest at `data/spatial/data_manifest.csv`, preserving filenames.
+3. Verify from the repository root: `.\install-sitewise.ps1 -VerifyDatabasePackage -VerifyDatabaseChecksums`. Exit 0 means content verified; exit 3 means files are missing; exit 1 means SHA-256 mismatch. Do not restore an unverified package.
+4. Install PostgreSQL 18 with PostGIS 3.6 and pgRouting 4, then create a new empty database for SiteWise. Never target the original development database.
+5. Full restoration is currently blocked: `data/spatial/install.sql` exits with an explicit `RAISE EXCEPTION` until the two essential network tables are extracted. When unblocked, run `psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f data\spatial\install.sql`, then `-f data\spatial\verify_installation.sql`. Do not run `install_reduced_spatial.sql` on the same database.
+6. Copy `backend/.env.example` to `backend/.env` and set `DATABASE_URL`, `SECRET_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL` and `SUPABASE_JWT_AUDIENCES`. Configure the external Supabase authentication project separately; the PostgreSQL database alone does not enable login.
+7. Run `.\install-sitewise.ps1`, then `.\verify-installation.ps1`, then `.\run-sitewise.ps1`. The application health endpoint should return `ok` once the database and environment are configured.
+
+Only Admin Location Intelligence / local-research staging records are temporarily deferred; supported property, geospatial, recommendation, assessment, questionnaire and reporting modules require the essential records still pending extraction. Functional equivalence is expected by inspection only until restoration is executed and verified.
+
 Apply in order with `ON_ERROR_STOP=1`:
 
 ```
@@ -29,3 +43,19 @@ WorldPop raster tiles are not redistributed here. Acquire and load them with `ba
 ## Identity database
 
 Authentication uses an external Supabase project. Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL` and `SUPABASE_JWT_AUDIENCES`. Initializing this PostgreSQL database alone does not make login functional. Deployment-time identity migrations belong to the deployment environment, not the assignment source repository.
+
+## Demonstration account database provisioning
+
+The Supabase authentication identities are created separately by `backend/scripts/provision_demo_accounts_v3.py`; `%LOCALAPPDATA%\SiteWise\demo_account_auth.json` supplies the UUIDs. Do not recreate those identities or reset their passwords.
+
+After the application database has been restored, run `backend/scripts/provision_demo_accounts.sql` in the Supabase project PostgreSQL database (authoritative `public.users` and `public.agent`), then run `backend/scripts/verify_demo_accounts.sql` there. If the migrated local database also needs its reconciliation mirror pre-seeded, run the same two scripts against that database; the backend otherwise recreates the mirror on first authenticated request. Both scripts are idempotent and abort on unexpected UUID, email, role or status conflicts.
+
+PowerShell example for the migrated local database, run from the repository root with the password supplied interactively:
+
+```powershell
+$env:PGPASSWORD = Read-Host "PostgreSQL password"
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -p 5432 -U postgres -d SiteWise_Restored -v ON_ERROR_STOP=1 -f backend\scripts\provision_demo_accounts.sql
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -p 5432 -U postgres -d SiteWise_Restored -v ON_ERROR_STOP=1 -f backend\scripts\verify_demo_accounts.sql
+```
+
+Use the Supabase SQL editor for authoritative profiles if direct database access is not exposed. These scripts store no passwords, tokens or keys. They do not enroll MFA: Administrator, Property Owner and Property Agent require verified TOTP (`aal2`) before staff/provider access. Property ownership and agent listing assignments must be established through the supported application workflows, and provider verification must be reviewed by an administrator; no approval is fabricated by SQL.

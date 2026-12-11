@@ -50,6 +50,15 @@
 .PARAMETER ReportPath
     Optional path for a machine-readable JSON summary of this run.
 
+.PARAMETER VerifyDatabasePackage
+    Check the presence and, optionally, the SHA-256 checksums of the separately
+    distributed database SQL files, then exit without installing dependencies.
+    Use -VerifyDatabaseChecksums with this switch to perform the full hash check.
+
+.PARAMETER VerifyDatabaseChecksums
+    Verify every numbered SQL file against data/spatial/data_manifest.csv.
+    This is intentionally opt-in because the full package is approximately 17 GiB.
+
 .EXAMPLE
     .\install-sitewise.ps1
 
@@ -80,7 +89,11 @@ param(
 
     [string]$PythonExe = '',
 
-    [string]$ReportPath = ''
+    [string]$ReportPath = '',
+
+    [switch]$VerifyDatabasePackage,
+
+    [switch]$VerifyDatabaseChecksums
 )
 
 # Native commands write progress to stderr. Windows PowerShell 5.1 promotes a
@@ -353,6 +366,88 @@ if ($missingPaths.Count -gt 0) {
 else {
     Add-Result -Name 'Repository structure' -Status 'COMPLETED' `
         -Detail ('{0} required files present' -f $requiredPaths.Count)
+}
+
+# ---------------------------------------------------------------------------
+# 1b. Separately distributed database package
+# GitHub contains only the lightweight installation resources. The numbered SQL
+# files and manifest must be obtained through an owner-approved private channel
+# and placed directly in data/spatial before a database can be restored.
+# ---------------------------------------------------------------------------
+Write-Section '1b. Database package'
+
+$spatialDir = Join-Path $root 'data\spatial'
+$dataDir = Join-Path $spatialDir 'data'
+$manifestPath = Join-Path $spatialDir 'data_manifest.csv'
+$dbCoreFiles = @('schema.sql', 'install.sql', 'verify_installation.sql', 'README.md', 'data_manifest.csv')
+$dbStatus = 'COMPLETED'
+$dbDetail = ''
+$dbAction = ''
+$dbExit = 0
+
+$missingDbCore = @($dbCoreFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $spatialDir $_)) })
+if ($missingDbCore.Count -gt 0) {
+    $dbStatus = 'MISSING'
+    $dbDetail = 'missing lightweight resources: ' + ($missingDbCore -join ', ')
+    $dbAction = 'Restore data/spatial from the repository; see docs/DATABASE_SETUP.md.'
+    $dbExit = 3
+}
+else {
+    $manifestRows = @()
+    try {
+        $manifestRows = @(Import-Csv -LiteralPath $manifestPath -ErrorAction Stop)
+    }
+    catch {
+        $dbStatus = 'FAILED'
+        $dbDetail = 'data_manifest.csv could not be read: ' + $_.Exception.Message
+        $dbAction = 'Restore the manifest from the authorized database package.'
+        $dbExit = 1
+    }
+
+    if ($dbStatus -eq 'COMPLETED') {
+        $expectedParts = @($manifestRows |
+            Where-Object { $_.sql_file_name -and $_.sql_file_name.Trim() -ne '' } |
+            ForEach-Object { $_.sql_file_name.Trim() } |
+            Sort-Object -Unique)
+        $missingParts = @($expectedParts | Where-Object { -not (Test-Path -LiteralPath (Join-Path $dataDir $_)) })
+        if ($missingParts.Count -gt 0) {
+            $dbStatus = 'MISSING'
+            $dbDetail = ('{0} of {1} numbered SQL files are absent; e.g. {2}' -f $missingParts.Count, $expectedParts.Count, ($missingParts | Select-Object -First 3 -join ', '))
+            $dbAction = 'Obtain the SQL package from the owner-approved private channel and place it directly in data/spatial.'
+            $dbExit = 3
+        }
+        elseif ($VerifyDatabaseChecksums) {
+            $mismatches = @()
+            foreach ($row in $manifestRows) {
+                if (-not $row.sql_file_name -or -not $row.file_sha256) { continue }
+                $partPath = Join-Path $dataDir $row.sql_file_name.Trim()
+                if (-not (Test-Path -LiteralPath $partPath)) { continue }
+                $actual = (Get-FileHash -LiteralPath $partPath -Algorithm SHA256).Hash.ToLowerInvariant()
+                $expected = $row.file_sha256.Trim().ToLowerInvariant()
+                if ($actual -ne $expected) { $mismatches += $row.sql_file_name.Trim() }
+            }
+            if ($mismatches.Count -gt 0) {
+                $dbStatus = 'FAILED'
+                $dbDetail = ('SHA-256 mismatch in {0} SQL files; e.g. {1}' -f $mismatches.Count, ($mismatches | Select-Object -First 3 -join ', '))
+                $dbAction = 'Discard the downloaded SQL files and obtain a verified copy from the owner.'
+                $dbExit = 1
+            }
+            else {
+                $dbDetail = ('{0} numbered SQL files present; SHA-256 verification passed' -f $expectedParts.Count)
+            }
+        }
+        else {
+            $dbDetail = ('{0} numbered SQL files present; checksums not requested' -f $expectedParts.Count)
+            $dbAction = 'Use -VerifyDatabaseChecksums once, or verify the manifest manually before restoration.'
+        }
+    }
+}
+
+Add-Result -Name 'Database package' -Status $dbStatus -Detail $dbDetail -Action $dbAction
+if ($VerifyDatabasePackage) {
+    Write-Host ''
+    Write-Host ('Database package verification exit code: {0}' -f $dbExit) -ForegroundColor $(if ($dbExit -eq 0) { 'Green' } else { 'Yellow' })
+    exit $dbExit
 }
 
 # ---------------------------------------------------------------------------

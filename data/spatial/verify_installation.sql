@@ -1,4 +1,7 @@
 -- Read-only installation verification for SiteWise FYP
+-- SCOPED DATASET: verifies the functionally sufficient subset. Nine local-research staging tables
+-- are intentionally excluded and two essential network tables remain pending extraction.
+-- This script does not certify a complete replica of the original database.
 \set ON_ERROR_STOP on
 
 -- Required schemas
@@ -59,7 +62,6 @@ WITH expected(schema_name, table_name, expected_rows) AS (VALUES
   ('fnb_a','f_transit',19419),
   ('fnb_a','fnb_outlet',19419),
   ('fnb_a','fnb_outlet_stage',5),
-  ('fnb_a','graph',2173576),
   ('fnb_a','graph_nodes',2867384),
   ('fnb_a','label_decision_log',19419),
   ('fnb_a','major_roads',217204),
@@ -143,7 +145,6 @@ WITH expected(schema_name, table_name, expected_rows) AS (VALUES
   ('fyp_features','b_family_v2',405),
   ('fyp_features','bufs',5455),
   ('fyp_features','building_support',5455),
-  ('fyp_features','buildings_study',8255853),
   ('fyp_features','c_intersections',326),
   ('fyp_features','c_intersections_v2',416),
   ('fyp_features','comp_size',9600),
@@ -210,7 +211,6 @@ WITH expected(schema_name, table_name, expected_rows) AS (VALUES
   ('fyp_features','walk_stop_pairs',5301),
   ('fyp_features','walk_stop_pairs2',5835),
   ('fyp_features','walk_stop_v2',3537),
-  ('fyp_features','walk_vertices',11793054),
   ('fyp_features','we_components',815489),
   ('fyp_features','we_edges',880106),
   ('fyp_features','worldpop_fix_v2',405),
@@ -224,12 +224,10 @@ WITH expected(schema_name, table_name, expected_rows) AS (VALUES
   ('popfeat','agg',18499),
   ('popfeat','buf',4561),
   ('popfeat','district',4561),
-  ('popfeat','feat',941282),
   ('popfeat','in_study',21382),
   ('popfeat','node_cands',21145),
   ('popfeat','node_dupes',13857),
   ('popfeat','node_src',42286),
-  ('popfeat','pairs',42060273),
   ('popfeat','poly_cands',933859),
   ('popfeat','poly_src',1446311),
   ('popfeat','pop_disc',13683),
@@ -359,19 +357,15 @@ WITH expected(schema_name, table_name, expected_rows) AS (VALUES
   ('public','m2_review_question_versions',0),
   ('public','malaysia_admin_hierarchy',144),
   ('public','ml_explanation_cache',24),
-  ('public','open_buildings',12904017),
   ('public','osm2pgsql_properties',13),
   ('public','pf_gtfs',894),
   ('public','pf_pop',894),
   ('public','pf_road',894),
   ('public','pf_transit',894),
-  ('public','planet_osm_line',2067758),
-  ('public','planet_osm_nodes',29554196),
   ('public','planet_osm_point',500353),
   ('public','planet_osm_polygon',1892841),
   ('public','planet_osm_rels',201186),
   ('public','planet_osm_roads',168082),
-  ('public','planet_osm_ways',3976610),
   ('public','population_malaysia',17415),
   ('public','pp_ls_drive10',894),
   ('public','pp_ls_walk10',881),
@@ -394,8 +388,6 @@ WITH expected(schema_name, table_name, expected_rows) AS (VALUES
   ('public','psense_comp_strong',2317897),
   ('public','psense_comp_und',2317897),
   ('public','psense_comp_walk',2302648),
-  ('public','psense_edges',1592732),
-  ('public','psense_edges_undir',1592732),
   ('public','psense_links',213433),
   ('public','psense_links_pair',213176),
   ('public','psense_nearest_station',894),
@@ -1005,3 +997,27 @@ WITH checksums(schema_name, table_name, source_sha256) AS (VALUES
   ('sitewise_analytics','transit_stop_reconciliation','1de2968d7a29f8b2b6848aa366665cc98747d0986e72ecbd333c579e60cd9337')
 )
 SELECT * FROM checksums ORDER BY 1,2;
+
+-- Intentionally excluded local-research tables (expected zero rows in the scoped package)
+SELECT 'fnb_a.graph' AS table_name, count(*) AS unexpected_rows FROM "fnb_a"."graph"
+UNION ALL
+SELECT 'fyp_features.buildings_study' AS table_name, count(*) AS unexpected_rows FROM "fyp_features"."buildings_study"
+UNION ALL
+SELECT 'popfeat.feat' AS table_name, count(*) AS unexpected_rows FROM "popfeat"."feat"
+UNION ALL
+SELECT 'popfeat.pairs' AS table_name, count(*) AS unexpected_rows FROM "popfeat"."pairs"
+UNION ALL
+SELECT 'public.open_buildings' AS table_name, count(*) AS unexpected_rows FROM "public"."open_buildings"
+UNION ALL
+SELECT 'public.planet_osm_line' AS table_name, count(*) AS unexpected_rows FROM "public"."planet_osm_line"
+UNION ALL
+SELECT 'public.planet_osm_nodes' AS table_name, count(*) AS unexpected_rows FROM "public"."planet_osm_nodes"
+UNION ALL
+SELECT 'public.planet_osm_ways' AS table_name, count(*) AS unexpected_rows FROM "public"."planet_osm_ways"
+UNION ALL
+SELECT 'public.psense_edges_undir' AS table_name, count(*) AS unexpected_rows FROM "public"."psense_edges_undir";
+
+-- Essential tables pending extraction (expected zero rows in the scoped package)
+SELECT 'fyp_features.walk_vertices' AS table_name, count(*) AS loaded_rows FROM "fyp_features"."walk_vertices"
+UNION ALL
+SELECT 'public.psense_edges' AS table_name, count(*) AS loaded_rows FROM "public"."psense_edges";

@@ -183,3 +183,9 @@ Full startup and verification commands are in `docs/INSTALLATION.md` and `REQUIR
 ## Demonstration and limitations
 
 See `docs/DEMONSTRATION.md` and `docs/LIMITATIONS.md`. The reduced installer bundles a Kota Damansara demonstration subset. The complete database package is present in `data/spatial/` but remains incomplete until the outstanding extraction units are finished. Simulated evaluation records are not installed by default and must never be presented as customer research.
+
+Scope assessment: the approved submission dataset excludes nine local-research / Admin Location Intelligence staging tables (fnb_a.graph, fyp_features.buildings_study, popfeat.feat, popfeat.pairs, public.open_buildings, public.planet_osm_line, public.planet_osm_nodes, public.planet_osm_ways, public.psense_edges_undir; 103,526,297 records). Two tables required by active network-feature code (fyp_features.walk_vertices, public.psense_edges; 13,385,786 records) remain pending extraction. This is not a complete replica of the original database and the full installer remains blocked.
+
+## Database for teammates
+
+GitHub provides source code plus the lightweight resources in `data/spatial/` (`schema.sql`, `install.sql`, `verify_installation.sql`, `README.md`). The 350 numbered SQL files and `data_manifest.csv` are not in GitHub and must be obtained from the owner through a private channel; no authorized download location exists yet. Place them directly in `data/spatial/data/` and `data/spatial/` respectively, preserving filenames. Verify with `.\install-sitewise.ps1 -VerifyDatabasePackage -VerifyDatabaseChecksums` from the repository root. See `docs/DATABASE_SETUP.md` for PostgreSQL/PostGIS/pgRouting creation, restoration, Supabase and launch steps. Do not use `install_reduced_spatial.sql` and `install.sql` on the same database.
