@@ -1,0 +1,7 @@
+# Frozen contract sources are verified by SHA-256 over raw bytes
+# (see sitewise/services/customer_questionnaire_candidate.py::load_sources
+# and reference/a2_router_lib.py::load_contract, which also pins byte length).
+# Git must never rewrite their line endings on checkout, or the integrity
+# check fails on Windows even though the committed content is correct.
+backend/src/sitewise/customer_contracts/**/*.py text eol=lf
+backend/src/sitewise/customer_contracts/**/*.json text eol=lf
