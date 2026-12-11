@@ -9,7 +9,7 @@ SiteWise is a property marketplace with location intelligence, property verifica
 - `fyp_mobile_app/` — Flutter mobile client.
 - `shared_logic/` — framework-independent Dart domain and application logic.
 - `backend/baseline/` — compatibility schema baseline used by the legacy reduced installer; do not combine it with the full package on the same database.
-- `data/spatial/` — database installation directory. The large full database package is not published to GitHub and must be obtained separately; its `install.sql` is the future authoritative entry point but is currently blocked while extraction is incomplete. `install_reduced_spatial.sql` is temporarily retained for the reduced demonstration procedure.
+- `data/spatial/` — default self-contained demonstration database (`install.sql` + `demo.sql`). The complete original database is optional and remains in the private `FYP_Submission_Database` release; `install_full.sql` is blocked until that package is complete.
 - `docs/` — installation, database, architecture, ML, demonstration and limitations.
 
 ## Prerequisites
@@ -172,7 +172,7 @@ cd ..
 
 # For the current reduced demonstration procedure, apply backend/baseline/*.sql
 # then data/spatial/install_reduced_spatial.sql as described in docs/DATABASE_SETUP.md.
-# The complete data/spatial/install.sql procedure remains blocked until extraction finishes.
+# Default: data/spatial/install.sql applies the self-contained demonstration database. Use install_full.sql only with the separately acquired complete package.
 
 .\verify-installation.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run-sitewise.ps1 -Port 8090
@@ -188,4 +188,4 @@ Scope assessment: the approved submission dataset excludes nine local-research /
 
 ## Database for teammates
 
-GitHub provides source code plus the lightweight resources in `data/spatial/` (`schema.sql`, `install.sql`, `verify_installation.sql`, `README.md`). The 350 numbered SQL files and `data_manifest.csv` are not in the source repository; they are planned as individual assets of a private GitHub Release in `joelcode1612/FYP_Submission_Database` at preview tag `sitewise-database-v1-preview`. The private repository and preview release now exist: https://github.com/joelcode1612/FYP_Submission_Database/releases/tag/sitewise-database-v1-preview. Authorized recipients with GitHub CLI access can acquire assets. This is an incomplete preview: data_part_001.sql, data_part_002.sql, data_part_107.sql, data_part_108.sql, data_part_176.sql, data_part_183.sql and data_part_209.sql are withheld pending privacy review. After access is granted, authenticate GitHub CLI and run `.\install-sitewise.ps1 -AcquireDatabase`; verify with `.\install-sitewise.ps1 -VerifyDatabasePackage -VerifyDatabaseChecksums`. Files are placed directly in `data/spatial/data/` and `data/spatial/`, preserving filenames. See `docs/DATABASE_SETUP.md` for PostgreSQL/PostGIS/pgRouting creation, restoration, Supabase and launch steps. Do not use `install_reduced_spatial.sql` and `install.sql` on the same database.
+Default demonstration installation: `data/spatial/install.sql` applies `schema.sql` and the included `demo.sql` (8 authoritative demonstration properties, 229 records, 8.1 MB). It does not download the private extended package and does not require GitHub CLI. Admin Location Intelligence analysis is deferred; normal property verification, approval, rejection and publication remain available. The complete original database remains optional through `install_full.sql` and the private `FYP_Submission_Database` release.
