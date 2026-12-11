@@ -575,6 +575,40 @@ else {
 # ---------------------------------------------------------------------------
 Write-Section 'E. Database prerequisites'
 
+$spatialDir = Join-Path $root 'data\spatial'
+$downloadHelper = Join-Path $root 'tooling\download-database.ps1'
+Add-Check -Category 'Database' -Name 'Database acquisition helper' -Requirement 'REQUIRED' `
+    -Status $(if (Test-Path -LiteralPath $downloadHelper) { 'PASS' } else { 'FAIL' }) `
+    -Detected $(if (Test-Path -LiteralPath $downloadHelper) { 'tooling\download-database.ps1 present' } else { 'tooling\download-database.ps1 missing' }) `
+    -Expected 'release-based acquisition helper available' `
+    -Action 'Restore tooling\download-database.ps1 from version control.'
+
+$manifestPath = Join-Path $spatialDir 'data_manifest.csv'
+if (-not (Test-Path -LiteralPath $manifestPath)) {
+    Add-Check -Category 'Database' -Name 'Database SQL package' -Requirement 'REQUIRED' -Status 'FAIL' `
+        -Detected 'data/spatial/data_manifest.csv is absent' `
+        -Expected 'manifest and all numbered SQL files obtained from the approved release' `
+        -Action 'Run .\install-sitewise.ps1 -AcquireDatabase after authenticating GitHub CLI.'
+}
+else {
+    try {
+        $manifestRows = @(Import-Csv -LiteralPath $manifestPath -ErrorAction Stop)
+        $expectedParts = @($manifestRows | Where-Object { $_.sql_file_name -and $_.sql_file_name.Trim() -ne '' } | ForEach-Object { $_.sql_file_name.Trim() } | Sort-Object -Unique)
+        $missingParts = @($expectedParts | Where-Object { -not (Test-Path -LiteralPath (Join-Path $spatialDir ('data\' + $_))) })
+        Add-Check -Category 'Database' -Name 'Database SQL package' -Requirement 'REQUIRED' `
+            -Status $(if ($missingParts.Count -eq 0) { 'PASS' } else { 'FAIL' }) `
+            -Detected ('{0} of {1} numbered SQL files present' -f ($expectedParts.Count - $missingParts.Count), $expectedParts.Count) `
+            -Expected 'all manifest SQL files present and checksum-verified' `
+            -Action 'Run .\install-sitewise.ps1 -AcquireDatabase; verify with -VerifyDatabasePackage -VerifyDatabaseChecksums.'
+    }
+    catch {
+        Add-Check -Category 'Database' -Name 'Database SQL package' -Requirement 'REQUIRED' -Status 'FAIL' `
+            -Detected ('manifest could not be read: {0}' -f $_.Exception.Message) `
+            -Expected 'readable data_manifest.csv from the approved release' `
+            -Action 'Re-acquire the database package from the approved release.'
+    }
+}
+
 if (-not $Database) {
     Add-Check -Category 'Database' -Name 'Connection attempts' -Requirement 'REQUIRED' -Status 'NOT_TESTED' `
         -Detected 'DATABASE_CONNECTION_ATTEMPTS_SUSPENDED (owner decision); no server was probed or restarted' `

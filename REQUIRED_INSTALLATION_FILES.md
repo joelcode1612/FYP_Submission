@@ -38,7 +38,7 @@ No source file from another SiteWise installation is required for a clean checko
 - `data/spatial/recovery/` — analytical records the reduced installer omits (`restore_missing_analytics.sql` plus the import, verification and eligibility scripts); required after the reduced install
 - `data/spatial/README.md` — database package status, acquisition and installation guidance
 
-The large complete database package is not included in the GitHub checkout; only `data/spatial/schema.sql`, `install.sql`, `verify_installation.sql`, `install_reduced_spatial.sql` and `README.md` are published. Obtain the numbered SQL files and `data_manifest.csv` through an owner-approved private distribution channel and place them at `data/spatial/data/data_part_*.sql` and `data/spatial/data_manifest.csv`. No authorized download location exists yet, so database acquisition is a manual prerequisite. Verify the acquired files from the repository root with `.\install-sitewise.ps1 -VerifyDatabasePackage -VerifyDatabaseChecksums` (exit 0 = verified, 3 = missing files, 1 = checksum mismatch). Full restoration is blocked until the two essential network tables are extracted; the temporarily deferred records are limited to local-research / Admin Location Intelligence staging tables.
+The large complete database package is not included in the GitHub checkout; only `data/spatial/schema.sql`, `install.sql`, `verify_installation.sql`, `install_reduced_spatial.sql` and `README.md` are published. Distribution is planned through a private GitHub Release in `joelcode1612/FYP_Submission_Database` at preview tag `sitewise-database-v1-preview`, with individual SQL file assets. The private repository and preview release now exist: https://github.com/joelcode1612/FYP_Submission_Database/releases/tag/sitewise-database-v1-preview. Acquisition is available to authorized recipients. The preview is incomplete: data_part_001.sql, data_part_002.sql, data_part_107.sql, data_part_108.sql, data_part_176.sql, data_part_183.sql and data_part_209.sql are withheld pending privacy review. After owner authorization, install GitHub CLI, authenticate, and run `.\install-sitewise.ps1 -AcquireDatabase`; the helper places files at `data/spatial/data/data_part_*.sql` and `data/spatial/data_manifest.csv` and verifies SHA-256. Verify again with `.\install-sitewise.ps1 -VerifyDatabasePackage -VerifyDatabaseChecksums` (exit 0 = verified, 3 = missing, 1 = mismatch). Full restoration is blocked until the two essential network tables are extracted; the temporarily deferred records are limited to local-research / Admin Location Intelligence staging tables.
 
 If age-band population features are enabled, obtain the WorldPop raster files from the source named in `backend/src/sitewise/services/age_band_raster_service.py` and the checksum manifest named above. These are external data, not repository files. Their target directory is selected by `SITEWISE_AGE_RASTER_DIR` in `backend/.env`.
 
@@ -133,7 +133,7 @@ The backend environment is isolated at `backend/.venv`. Node packages are local 
 
 ## F. Database installation resources
 
-The complete database package is present in `data/spatial/`. It is large (approximately 17 GiB) and must be obtained through an owner-approved external distribution mechanism, not GitHub. It is not yet installable: `install.sql` is deliberately blocked until all extraction units finish. Do not describe it as a complete restoration. The legacy reduced procedure below remains temporarily available and is distinct from the full package. Do not apply both procedures to the same database.
+The default demonstration database is included directly in `data/spatial/demo.sql` and installed by `install.sql`. The complete original database package is optional, large, and installed by `install_full.sql` after acquisition from the private release. Do not describe the demo as a complete restoration or apply both installers to the same database.
 
 Scope assessment: the approved submission dataset excludes nine local-research staging tables (fnb_a.graph, fyp_features.buildings_study, popfeat.feat, popfeat.pairs, public.open_buildings, public.planet_osm_line, public.planet_osm_nodes, public.planet_osm_ways, public.psense_edges_undir; 103,526,297 records). Two tables required by active network-feature code (fyp_features.walk_vertices, public.psense_edges; 13,385,786 records) remain pending extraction. This is not a complete replica of the original database and the full installer remains blocked.
 
@@ -181,7 +181,7 @@ cd ..
 
 # For the current reduced demonstration path, apply backend/baseline and
 # data/spatial/install_reduced_spatial.sql as shown in section F.
-# The full data/spatial/install.sql path remains blocked until extraction completes.
+# The full data/spatial/install_full.sql path remains blocked until extraction completes.
 
 .\verify-installation.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run-sitewise.ps1 -Port 8090

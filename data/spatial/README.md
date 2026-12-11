@@ -2,7 +2,7 @@
 
 PostgreSQL 18, PostGIS 3.6.2, pgRouting 4.0.1 required.
 
-Status: **INCOMPLETE** - 462 of 473 tables extracted; install.sql blocks installation. This full package is not published to GitHub; obtain it separately from the owner. Previously extracted records were revalidated against a fresh source snapshot; no source changes were detected.
+Status: **DEMO READY (restoration verified)** - `install.sql` applies `schema.sql` plus the self-contained `demo.sql`; an isolated `SiteWise_Demo` restoration passed integrity and feature-equivalence checks. The separate full original database package remains incomplete and is installed only with `install_full.sql` after acquiring the private release.
 
 Scope assessment: the approved submission dataset excludes nine local-research staging tables (fnb_a.graph, fyp_features.buildings_study, popfeat.feat, popfeat.pairs, public.open_buildings, public.planet_osm_line, public.planet_osm_nodes, public.planet_osm_ways, public.psense_edges_undir; 103,526,297 records). Two tables required by active network-feature code (fyp_features.walk_vertices, public.psense_edges; 13,385,786 records) remain pending extraction. This is not a complete replica of the original database and the full installer remains blocked.
 
@@ -32,7 +32,7 @@ Configure the application connection string to database `SiteWise_Restored` on l
 
 ## Temporary reduced spatial installer
 
-`install_reduced_spatial.sql` is retained temporarily from the previous reduced package. It is not the authoritative installer. The complete package entry point is `data/spatial/install.sql`, and it remains blocked until extraction is complete.
+`install_reduced_spatial.sql` is retained as an older reduced resource and must not be combined with the demo or full installer. `install.sql` is the default demo installer; `install_full.sql` is the blocked complete-database installer.
 
 The reduced installer installs 120,149 rows (~79 MB) after `backend/baseline/*.sql`: the full 824-property catalogue across four regions (Selangor, W.P. Kuala Lumpur, Pulau Pinang, Johor), 813 verified property-subject links, 815 inference snapshots, 1,849 research subjects, 8,146 enrichment rows and the supporting OSM/GTFS relations. It sets `owner_user_id` to NULL for bundled properties and omits respondent answers, device identifiers, credentials and WorldPop raster tiles. Do not apply it together with the full installation procedure to the same database.
 
@@ -64,4 +64,4 @@ Step 3 must print `population coverage: 813 of 813`; step 4 must print `PASS` an
 
 ## Database package distribution
 
-The complete package is approximately 17 GiB and is intentionally not published to GitHub. `schema.sql`, `install.sql`, `verify_installation.sql` and these instructions are lightweight and may be published; the numbered `data/data_part_*.sql` files and `data_manifest.csv` must be obtained through an owner-approved private distribution mechanism and placed directly into `data/spatial/` with unchanged filenames. From the repository root, verify the acquired files with `.\install-sitewise.ps1 -VerifyDatabasePackage -VerifyDatabaseChecksums` (exit 0 = verified, 3 = missing files, 1 = checksum mismatch). No authorized external distribution destination currently exists; do not fabricate or publish a download link. Do not publish private records, authentication data or restricted media. The temporarily deferred records are limited to the nine local-research / Admin Location Intelligence staging tables listed above; the reduced installer must not be combined with the full reconstruction on the same database.
+Default demonstration installation: `data/spatial/install.sql` applies `schema.sql` and the included `demo.sql` (8 authoritative demonstration properties, 256 records across 15 tables, 7.9 MB). It does not download the private extended package and does not require GitHub CLI. Admin Location Intelligence analysis is deferred; normal property verification, approval, rejection and publication remain available. The complete original database remains optional through `install_full.sql` and the private `FYP_Submission_Database` release. The optional extended package is incomplete and is available only to authorized recipients through https://github.com/joelcode1612/FYP_Submission_Database/releases/tag/sitewise-database-v1-preview.
